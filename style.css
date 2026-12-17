@@ -116,6 +116,7 @@ canvas {
   letter-spacing: .16em;
 }
 .hud-value { color: #eee8df; font: 500 18px "DM Mono", monospace; }
+.hud-value[data-urgent="true"] { color: #d18473; text-shadow: 0 0 10px rgba(185, 77, 66, .7); }
 .hud-meter { display: grid; gap: 5px; }
 .hud-meter-heading { display: flex; justify-content: space-between; gap: 6px; }
 .hud-meter-value { color: #d3c7b9; font: 9px "DM Mono", monospace; letter-spacing: .08em; }
@@ -210,6 +211,8 @@ kbd {
 
 .result-screen { background: rgba(7, 8, 10, .79); }
 .result-screen .intro { max-width: 360px; margin-inline: auto; }
+.result-screen .primary-button { display: block; margin: 8px auto 0; }
+.result-screen .primary-button[hidden] { display: none; }
 .bottom-bar { height: 48px; font-size: 9px; }
 .footer-right { color: #68676b; }
 .footer-right span { padding: 0 5px; color: #a77c69; }

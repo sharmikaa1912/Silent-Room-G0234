@@ -28,7 +28,7 @@
               <strong class="hud-value" id="scoreValue">0000</strong>
             </div>
             <div class="hud-metric">
-              <span class="hud-label">TIME</span>
+              <span class="hud-label" id="timerLabel">TIME</span>
               <strong class="hud-value" id="timerValue">00:00</strong>
             </div>
             <div class="hud-meter" id="healthStatus" data-level="healthy">
@@ -52,7 +52,7 @@
           </div>
           <div class="hud-objectives">
             <div class="objective">
-              <span class="hud-label">LEVEL 1 · THE FIRST SILENCE</span>
+              <span class="hud-label" id="levelLabel">LEVEL 1 · THE FIRST SILENCE</span>
               <span id="objectiveText">Reach the exit without being heard</span>
             </div>
             <div class="stealth-status"><span class="hud-label">STEALTH</span><span id="stealthStatus">UNDETECTED</span></div>
@@ -75,6 +75,7 @@
             <p class="eyebrow" id="resultEyebrow">THE ROOM IS QUIET</p>
             <h2 id="resultTitle">You made it out.</h2>
             <p class="intro" id="resultMessage">Some doors are better left unopened.</p>
+            <button class="primary-button" id="nextLevelButton" type="button" hidden>Continue to Level 2 <span aria-hidden="true">→</span></button>
             <button class="primary-button" id="restartButton" type="button">Play again <span aria-hidden="true">↻</span></button>
           </div>
         </div>
@@ -82,7 +83,7 @@
 
       <footer class="bottom-bar">
         <span>KEEP MOVING. KEEP THE LIGHT CLOSE.</span>
-        <span class="footer-right">SILENT ROOM <span aria-hidden="true">·</span> 01</span>
+        <span class="footer-right">SILENT ROOM <span aria-hidden="true">·</span> <span id="footerLevel">01</span></span>
       </footer>
     </main>
     <script src="game.js"></script>
