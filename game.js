@@ -93,6 +93,11 @@
 
   const memorySpots = [{ x: 4, y: 13 }, { x: 12, y: 2 }, { x: 22, y: 8 }];
   const exitSpot = { x: 22, y: 13 };
+  const patrolSpots = [
+    { x: 21, y: 2 }, { x: 18, y: 4 }, { x: 22, y: 8 }, { x: 22, y: 13 },
+    { x: 17, y: 14 }, { x: 12, y: 14 }, { x: 3, y: 14 }, { x: 2, y: 8 },
+    { x: 4, y: 4 }, { x: 9, y: 1 }
+  ];
   const heldKeys = new Set();
   let player;
   let ghost;
@@ -111,7 +116,15 @@
 
   function resetGame() {
     player = { x: 2.5 * TILE, y: 2.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0 };
-    ghost = { ...centerOf({ x: 21, y: 2 }), radius: 12, speed: 63, path: [], heardPosition: null };
+    ghost = {
+      ...centerOf(patrolSpots[0]),
+      radius: 12,
+      speed: 105,
+      path: [],
+      mode: "patrol",
+      patrolIndex: 0,
+      heardPosition: null
+    };
     memories = memorySpots.map((spot) => ({ ...centerOf(spot), collected: false, phase: Math.random() * Math.PI * 2 }));
     memoryCount.textContent = "0";
     objectiveText.textContent = "Find the memories";
@@ -217,7 +230,10 @@
       + (LOUD_HEARING_DISTANCE - QUIET_HEARING_DISTANCE) * player.noiseLevel * player.noiseLevel;
     const playerHeard = player.noiseLevel >= LOUD_NOISE_THRESHOLD
       && Math.hypot(player.x - ghost.x, player.y - ghost.y) <= hearingDistance;
-    if (playerHeard) ghost.heardPosition = { x: player.x, y: player.y };
+    if (playerHeard) {
+      ghost.mode = "chase";
+      ghost.heardPosition = { x: player.x, y: player.y };
+    }
 
     const noisePercent = Math.round(player.noiseLevel * 100);
     const noiseLevel = player.noiseLevel >= LOUD_NOISE_THRESHOLD ? "loud" : noisePercent > 0 ? "quiet" : "still";
@@ -226,12 +242,31 @@
     noiseMeter.dataset.level = noiseLevel;
     noiseLabel.textContent = noiseLevel === "loud" ? "LOUD" : noiseLevel === "quiet" ? "QUIET" : "STILL";
 
+    if (ghost.mode === "chase" && !playerHeard && ghost.heardPosition
+      && Math.hypot(ghost.x - ghost.heardPosition.x, ghost.y - ghost.heardPosition.y) < 16) {
+      ghost.mode = "patrol";
+      ghost.heardPosition = null;
+      ghost.path = [];
+    }
+
     pathTimer -= dt;
     if (pathTimer <= 0) {
-      ghost.path = ghost.heardPosition ? findPath(ghost, ghost.heardPosition) : [];
+      if (ghost.mode === "chase") {
+        ghost.path = findPath(ghost, ghost.heardPosition);
+      } else {
+        if (ghost.path.length === 0) ghost.patrolIndex = (ghost.patrolIndex + 1) % patrolSpots.length;
+        ghost.path = findPath(ghost, centerOf(patrolSpots[ghost.patrolIndex]));
+      }
       pathTimer = .32;
     }
-    if (ghost.path.length) {
+    if (ghost.mode === "chase" && ghost.heardPosition
+      && Math.floor(ghost.x / TILE) === Math.floor(ghost.heardPosition.x / TILE)
+      && Math.floor(ghost.y / TILE) === Math.floor(ghost.heardPosition.y / TILE)) {
+      const vx = ghost.heardPosition.x - ghost.x;
+      const vy = ghost.heardPosition.y - ghost.y;
+      const distance = Math.hypot(vx, vy);
+      if (distance > 5) moveEntity(ghost, vx / distance * ghost.speed * dt, vy / distance * ghost.speed * dt);
+    } else if (ghost.path.length) {
       const destination = ghost.path[0];
       const vx = destination.x - ghost.x;
       const vy = destination.y - ghost.y;
