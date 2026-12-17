@@ -40,6 +40,7 @@
   const HEALTH_RECOVERY_RATE = 8;
   const LEVEL_TWO_TIME_LIMIT = 60;
   const LEVEL_TWO_SHIFT_INTERVAL = 8;
+  const LEVEL_FOUR_SHIFT_INTERVAL = 12;
   const COLS = 24;
   const ROWS = 16;
   const WIDTH = COLS * TILE;
@@ -87,6 +88,59 @@
       ]
     }
   ];
+  const levelThreeWalls = makeWallTiles([
+    { axis: "horizontal", line: 5, from: 1, to: 22, openings: [] },
+    { axis: "horizontal", line: 10, from: 1, to: 22, openings: [] }
+  ]);
+  const levelFourPatterns = [
+    {
+      walls: [
+        { axis: "vertical", line: 8, from: 3, to: 12, openings: [7] },
+        { axis: "horizontal", line: 9, from: 9, to: 21, openings: [15] }
+      ],
+      furniture: [
+        { type: "table", x: 13, y: 4, w: 2, h: 1 },
+        { type: "sofa", x: 5, y: 11, w: 2, h: 1 }
+      ],
+      hazards: [
+        { type: "glass", x: 5, y: 12 }, { type: "glass", x: 6, y: 12 },
+        { type: "cans", x: 11, y: 8 }, { type: "wood", x: 14, y: 8 },
+        { type: "trap", x: 18, y: 8 }, { type: "wood", x: 19, y: 5 }
+      ]
+    },
+    {
+      walls: [
+        { axis: "vertical", line: 13, from: 2, to: 13, openings: [8] },
+        { axis: "horizontal", line: 6, from: 3, to: 12, openings: [5] },
+        { axis: "horizontal", line: 11, from: 14, to: 21, openings: [18] }
+      ],
+      furniture: [
+        { type: "sofa", x: 4, y: 4, w: 2, h: 1 },
+        { type: "table", x: 17, y: 6, w: 2, h: 1 }
+      ],
+      hazards: [
+        { type: "glass", x: 9, y: 10 }, { type: "wood", x: 10, y: 10 },
+        { type: "cans", x: 15, y: 8 }, { type: "trap", x: 7, y: 4 },
+        { type: "wood", x: 19, y: 12 }
+      ]
+    },
+    {
+      walls: [
+        { axis: "vertical", line: 17, from: 3, to: 12, openings: [7] },
+        { axis: "horizontal", line: 5, from: 4, to: 16, openings: [12] },
+        { axis: "horizontal", line: 10, from: 3, to: 16, openings: [7] }
+      ],
+      furniture: [
+        { type: "cabinet", x: 9, y: 3, w: 1, h: 1 },
+        { type: "chair", x: 15, y: 12, w: 1, h: 1 }
+      ],
+      hazards: [
+        { type: "glass", x: 6, y: 8 }, { type: "cans", x: 11, y: 7 },
+        { type: "wood", x: 12, y: 9 }, { type: "trap", x: 19, y: 5 },
+        { type: "wood", x: 4, y: 12 }
+      ]
+    }
+  ];
 
   function makeFurnitureTiles(items) {
     const tiles = new Set();
@@ -111,19 +165,40 @@
     return tiles;
   }
 
+  function makeHazardMap(hazards) {
+    return new Map(hazards.map((hazard) => [`${hazard.x},${hazard.y}`, hazard]));
+  }
+
   const preparedLevelTwoPatterns = levelTwoPatterns.map((pattern) => ({
     wallTiles: makeWallTiles(pattern.walls),
     furniture: pattern.furniture,
     furnitureTiles: makeFurnitureTiles(pattern.furniture)
   }));
+  const preparedLevelFourPatterns = levelFourPatterns.map((pattern) => ({
+    wallTiles: makeWallTiles(pattern.walls),
+    furniture: pattern.furniture,
+    furnitureTiles: makeFurnitureTiles(pattern.furniture),
+    hazards: pattern.hazards,
+    hazardMap: makeHazardMap(pattern.hazards)
+  }));
+  const LEVEL_NAMES = {
+    1: "The First Silence",
+    2: "Shifting Shadows",
+    3: "Haunted Corridor",
+    4: "The Sound Trap"
+  };
   let furniture = levelOneFurniture;
   let furnitureTiles = makeFurnitureTiles(furniture);
   let dynamicWallTiles = new Set();
-  const exitSpot = { x: 21, y: 2 };
+  let staticWallTiles = new Set();
+  let activeHazards = [];
+  let activeHazardMap = new Map();
+  let exitSpot = { x: 21, y: 2 };
   const patrolSpots = [{ x: 20, y: 4 }];
   const heldKeys = new Set();
   let player;
   let ghost;
+  let extraEnemies = [];
   let running = false;
   let ended = false;
   let lastTime = 0;
@@ -137,16 +212,41 @@
   let currentLevel = 1;
   let remainingTime = LEVEL_TWO_TIME_LIMIT;
   let shiftingTime = 0;
+  let levelFourShiftingTime = 0;
   let layoutIndex = 0;
 
   function centerOf(tile) {
     return { x: (tile.x + .5) * TILE, y: (tile.y + .5) * TILE };
   }
 
+  function makePatrolEnemy(tile, speed, direction) {
+    return {
+      ...centerOf(tile),
+      radius: 12,
+      speed,
+      direction,
+      minX: centerOf({ x: 3, y: 0 }).x,
+      maxX: centerOf({ x: 20, y: 0 }).x,
+      mode: "patrol",
+      path: [],
+      heardPosition: null
+    };
+  }
+
   function startLevel(level, preserveScore = false) {
     currentLevel = level;
-    if (!preserveScore) score = level === 2 ? 1000 : 0;
-    player = { x: 2.5 * TILE, y: 13.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0, health: 100 };
+    if (!preserveScore) score = (level - 1) * 1000;
+    player = {
+      x: 2.5 * TILE,
+      y: (currentLevel === 3 ? 8.5 : 13.5) * TILE,
+      radius: 10,
+      facing: { x: 1, y: 0 },
+      speed: WALK_SPEED,
+      noiseLevel: 0,
+      noiseTimer: 0,
+      lastHazardTile: null,
+      health: 100
+    };
     ghost = {
       ...centerOf(patrolSpots[0]),
       radius: 12,
@@ -156,13 +256,31 @@
       patrolIndex: 0,
       heardPosition: null
     };
+    extraEnemies = [];
     elapsedTime = 0;
     remainingTime = LEVEL_TWO_TIME_LIMIT;
     displayedSeconds = -1;
     shiftingTime = 0;
+    levelFourShiftingTime = 0;
     layoutIndex = 0;
+    exitSpot = currentLevel === 3 ? { x: 21, y: 8 } : { x: 21, y: 2 };
+    staticWallTiles = new Set();
+    activeHazards = [];
+    activeHazardMap = new Map();
     if (currentLevel === 2) {
       applyLevelTwoPattern(0);
+    } else if (currentLevel === 3) {
+      staticWallTiles = levelThreeWalls;
+      furniture = [];
+      furnitureTiles = new Set();
+      dynamicWallTiles = new Set();
+      ghost = makePatrolEnemy({ x: 18, y: 6 }, 58, -1);
+      extraEnemies = [
+        makePatrolEnemy({ x: 5, y: 8 }, 72, 1),
+        makePatrolEnemy({ x: 13, y: 7 }, 44, -1)
+      ];
+    } else if (currentLevel === 4) {
+      applyLevelFourPattern(0);
     } else {
       furniture = levelOneFurniture;
       furnitureTiles = makeFurnitureTiles(furniture);
@@ -170,20 +288,23 @@
     }
     scoreValue.textContent = String(score).padStart(4, "0");
     timerLabel.textContent = currentLevel === 2 ? "TIME LEFT" : "TIME";
-    levelLabel.textContent = currentLevel === 2 ? "LEVEL 2 · SHIFTING SHADOWS" : "LEVEL 1 · THE FIRST SILENCE";
-    footerLevel.textContent = currentLevel === 2 ? "02" : "01";
+    levelLabel.textContent = `LEVEL ${currentLevel} · ${LEVEL_NAMES[currentLevel].toUpperCase()}`;
+    footerLevel.textContent = String(currentLevel).padStart(2, "0");
     updateTimer();
     updateHealthHud();
     noiseMeterFill.style.width = "0%";
     noiseMeter.setAttribute("aria-valuenow", "0");
     noiseMeter.dataset.level = "still";
     noiseLabel.textContent = "STILL";
-    objectiveText.textContent = currentLevel === 2
-      ? "Avoid noise and reach the exit before time runs out"
-      : "Reach the exit without being heard";
-    canvas.setAttribute("aria-label", `Level ${currentLevel}, ${currentLevel === 2 ? "Shifting Shadows" : "The First Silence"}. Reach the exit without being heard. Use W, A, S, D or arrow keys to move.`);
+    objectiveText.textContent = ({
+      1: "Reach the exit without being heard",
+      2: "Avoid noise and reach the exit before time runs out",
+      3: "Watch the patrols and reach the far door quietly",
+      4: "Avoid noisy hazards and reach the exit"
+    })[currentLevel];
+    canvas.setAttribute("aria-label", `Level ${currentLevel}, ${LEVEL_NAMES[currentLevel]}. Use W, A, S, D or arrow keys to move.`);
     stealthStatus.textContent = "UNDETECTED";
-    statusText.textContent = currentLevel === 2 ? "THE WALLS ARE SHIFTING" : "THE ROOM IS LISTENING";
+    statusText.textContent = currentLevel === 2 || currentLevel === 4 ? "THE WALLS ARE SHIFTING" : "THE ROOM IS LISTENING";
     resultScreen.hidden = true;
     startScreen.hidden = true;
     hud.hidden = false;
@@ -210,6 +331,15 @@
     furnitureTiles = pattern.furnitureTiles;
   }
 
+  function applyLevelFourPattern(index) {
+    const pattern = preparedLevelFourPatterns[index];
+    dynamicWallTiles = pattern.wallTiles;
+    furniture = pattern.furniture;
+    furnitureTiles = pattern.furnitureTiles;
+    activeHazards = pattern.hazards;
+    activeHazardMap = pattern.hazardMap;
+  }
+
   function tileTouchesEntity(entity, key) {
     const [tx, ty] = key.split(",").map(Number);
     const nearestX = Math.max(tx * TILE, Math.min(entity.x, (tx + 1) * TILE));
@@ -232,6 +362,61 @@
     shiftingTime = 0;
   }
 
+  function updateLevelFourLayout(dt) {
+    if (currentLevel !== 4) return;
+    levelFourShiftingTime += dt;
+    if (levelFourShiftingTime < LEVEL_FOUR_SHIFT_INTERVAL) return;
+
+    const nextIndex = (layoutIndex + 1) % preparedLevelFourPatterns.length;
+    const nextPattern = preparedLevelFourPatterns[nextIndex];
+    const nextObstacleTiles = [
+      ...nextPattern.wallTiles,
+      ...nextPattern.furnitureTiles,
+      ...nextPattern.hazardMap.keys()
+    ];
+    if (nextObstacleTiles.some((tile) => tileTouchesEntity(player, tile))) return;
+    layoutIndex = nextIndex;
+    applyLevelFourPattern(layoutIndex);
+    levelFourShiftingTime = 0;
+  }
+
+  function updateLevelFourHazards(dt) {
+    player.noiseTimer = Math.max(0, player.noiseTimer - dt);
+    if (currentLevel !== 4) {
+      player.lastHazardTile = null;
+      return;
+    }
+
+    const hazard = activeHazards.find((item) => tileTouchesEntity(player, `${item.x},${item.y}`));
+    if (!hazard) {
+      player.lastHazardTile = null;
+      return;
+    }
+    const key = `${hazard.x},${hazard.y}`;
+    if (player.lastHazardTile === key) return;
+
+    player.lastHazardTile = key;
+    player.noiseTimer = 2.2;
+    ghost.mode = "chase";
+    ghost.heardPosition = { x: player.x, y: player.y };
+    statusText.textContent = hazard.type === "trap" ? "THE TRAP SNAPS LOUD" : "SOMETHING RATTLES";
+    if (hazard.type === "trap") {
+      player.health = Math.max(0, player.health - 35);
+      updateHealthHud();
+    }
+    playTone(hazard.type === "glass" ? 880 : 180, .2, .12);
+  }
+
+  function updatePatrolEnemies(dt) {
+    [ghost, ...extraEnemies].forEach((enemy) => {
+      enemy.x += enemy.speed * enemy.direction * dt;
+      if (enemy.x <= enemy.minX || enemy.x >= enemy.maxX) {
+        enemy.x = Math.max(enemy.minX, Math.min(enemy.x, enemy.maxX));
+        enemy.direction *= -1;
+      }
+    });
+  }
+
   function updateHealthHud() {
     const health = Math.ceil(player.health);
     healthValue.textContent = `${health}%`;
@@ -245,7 +430,8 @@
     const ty = Math.floor(y / TILE);
     const tile = `${tx},${ty}`;
     return tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS
-      || map[ty][tx] === 1 || furnitureTiles.has(tile) || dynamicWallTiles.has(tile);
+      || map[ty][tx] === 1 || furnitureTiles.has(tile)
+      || dynamicWallTiles.has(tile) || staticWallTiles.has(tile);
   }
 
   function collidesCircle(x, y, radius) {
@@ -306,7 +492,8 @@
         const y = current.y + dy;
         const key = `${x},${y}`;
         if (x < 0 || y < 0 || x >= COLS || y >= ROWS || map[y][x]
-          || furnitureTiles.has(key) || dynamicWallTiles.has(key) || visited.has(key)) continue;
+          || furnitureTiles.has(key) || dynamicWallTiles.has(key)
+          || staticWallTiles.has(key) || visited.has(key)) continue;
         visited.set(key, current);
         queue.push({ x, y });
       }
@@ -335,6 +522,8 @@
     }
     updateTimer();
     updateLevelTwoLayout(dt);
+    updateLevelFourLayout(dt);
+    if (currentLevel === 3) updatePatrolEnemies(dt);
 
     const previousX = player.x;
     const previousY = player.y;
@@ -353,15 +542,26 @@
       moveEntity(player, dx * player.speed * dt, dy * player.speed * dt);
     }
 
+    updateLevelFourHazards(dt);
+    if (player.health === 0) {
+      finish(false);
+      return;
+    }
+
     const movementSpeed = dt > 0 ? Math.hypot(player.x - previousX, player.y - previousY) / dt : 0;
-    player.noiseLevel = Math.min(movementSpeed / RUN_SPEED, 1);
+    player.noiseLevel = Math.max(Math.min(movementSpeed / RUN_SPEED, 1), player.noiseTimer > 0 ? 1 : 0);
+    const enemies = [ghost, ...extraEnemies];
     const hearingDistance = QUIET_HEARING_DISTANCE
       + (LOUD_HEARING_DISTANCE - QUIET_HEARING_DISTANCE) * player.noiseLevel * player.noiseLevel;
     const playerHeard = player.noiseLevel >= LOUD_NOISE_THRESHOLD
-      && Math.hypot(player.x - ghost.x, player.y - ghost.y) <= hearingDistance;
+      && enemies.some((enemy) => Math.hypot(player.x - enemy.x, player.y - enemy.y) <= hearingDistance);
     if (playerHeard) {
-      ghost.mode = "chase";
-      ghost.heardPosition = { x: player.x, y: player.y };
+      enemies.forEach((enemy) => {
+        if (Math.hypot(player.x - enemy.x, player.y - enemy.y) <= hearingDistance) {
+          enemy.mode = "chase";
+          enemy.heardPosition = { x: player.x, y: player.y };
+        }
+      });
     }
 
     const noisePercent = Math.round(player.noiseLevel * 100);
@@ -371,52 +571,54 @@
     noiseMeter.dataset.level = noiseLevel;
     noiseLabel.textContent = noiseLevel === "loud" ? "LOUD" : noiseLevel === "quiet" ? "QUIET" : "STILL";
 
-    if (playerHeard) {
+    if (playerHeard && currentLevel !== 4) {
       statusText.textContent = "IT HEARD YOU";
       finish(false, true);
       return;
     }
 
-    if (ghost.mode === "chase" && !playerHeard && ghost.heardPosition
-      && Math.hypot(ghost.x - ghost.heardPosition.x, ghost.y - ghost.heardPosition.y) < 16) {
-      ghost.mode = "patrol";
-      ghost.heardPosition = null;
-      ghost.path = [];
-    }
-
-    pathTimer -= dt;
-    if (pathTimer <= 0) {
-      if (ghost.mode === "chase") {
-        ghost.path = findPath(ghost, ghost.heardPosition);
-      } else {
-        if (ghost.path.length === 0) ghost.patrolIndex = (ghost.patrolIndex + 1) % patrolSpots.length;
-        ghost.path = findPath(ghost, centerOf(patrolSpots[ghost.patrolIndex]));
+    if (currentLevel !== 3) {
+      if (ghost.mode === "chase" && !playerHeard && ghost.heardPosition
+        && Math.hypot(ghost.x - ghost.heardPosition.x, ghost.y - ghost.heardPosition.y) < 16) {
+        ghost.mode = "patrol";
+        ghost.heardPosition = null;
+        ghost.path = [];
       }
-      pathTimer = .32;
-    }
-    if (ghost.mode === "chase" && ghost.heardPosition
-      && Math.floor(ghost.x / TILE) === Math.floor(ghost.heardPosition.x / TILE)
-      && Math.floor(ghost.y / TILE) === Math.floor(ghost.heardPosition.y / TILE)) {
-      const vx = ghost.heardPosition.x - ghost.x;
-      const vy = ghost.heardPosition.y - ghost.y;
-      const distance = Math.hypot(vx, vy);
-      if (distance > 5) moveEntity(ghost, vx / distance * ghost.speed * dt, vy / distance * ghost.speed * dt);
-    } else if (ghost.path.length) {
-      const destination = ghost.path[0];
-      const vx = destination.x - ghost.x;
-      const vy = destination.y - ghost.y;
-      const distance = Math.hypot(vx, vy);
-      if (distance < 5) ghost.path.shift();
-      else moveEntity(ghost, vx / distance * ghost.speed * dt, vy / distance * ghost.speed * dt);
+      pathTimer -= dt;
+      if (pathTimer <= 0) {
+        if (ghost.mode === "chase") {
+          ghost.path = findPath(ghost, ghost.heardPosition);
+        } else {
+          if (ghost.path.length === 0) ghost.patrolIndex = (ghost.patrolIndex + 1) % patrolSpots.length;
+          ghost.path = findPath(ghost, centerOf(patrolSpots[ghost.patrolIndex]));
+        }
+        pathTimer = .32;
+      }
+      if (ghost.mode === "chase" && ghost.heardPosition
+        && Math.floor(ghost.x / TILE) === Math.floor(ghost.heardPosition.x / TILE)
+        && Math.floor(ghost.y / TILE) === Math.floor(ghost.heardPosition.y / TILE)) {
+        const vx = ghost.heardPosition.x - ghost.x;
+        const vy = ghost.heardPosition.y - ghost.y;
+        const distance = Math.hypot(vx, vy);
+        if (distance > 5) moveEntity(ghost, vx / distance * ghost.speed * dt, vy / distance * ghost.speed * dt);
+      } else if (ghost.path.length) {
+        const destination = ghost.path[0];
+        const vx = destination.x - ghost.x;
+        const vy = destination.y - ghost.y;
+        const distance = Math.hypot(vx, vy);
+        if (distance < 5) ghost.path.shift();
+        else moveEntity(ghost, vx / distance * ghost.speed * dt, vy / distance * ghost.speed * dt);
+      }
     }
 
-    if (circlesOverlap(player, ghost)) {
+    if (enemies.some((enemy) => circlesOverlap(player, enemy))) {
       finish(false);
       return;
     }
 
-    const threatDistance = Math.hypot(player.x - ghost.x, player.y - ghost.y);
-    const threatened = ghost.mode === "chase" && threatDistance < HEALTH_DRAIN_DISTANCE;
+    const threatDistance = Math.min(...enemies.map((enemy) => Math.hypot(player.x - enemy.x, player.y - enemy.y)));
+    const threatened = enemies.some((enemy) => enemy.mode === "chase"
+      && Math.hypot(player.x - enemy.x, player.y - enemy.y) < HEALTH_DRAIN_DISTANCE);
     player.health = Math.max(0, Math.min(100, player.health + (threatened ? -HEALTH_DRAIN_RATE : HEALTH_RECOVERY_RATE) * dt));
     updateHealthHud();
     if (player.health === 0) {
@@ -424,7 +626,10 @@
       return;
     }
 
-    if (threatDistance < 150) statusText.textContent = "IT IS NEAR";
+    if (currentLevel === 4 && ghost.mode === "chase") {
+      statusText.textContent = "IT HEARD YOU";
+      stealthStatus.textContent = "HUNTED";
+    } else if (threatDistance < 150) statusText.textContent = "IT IS NEAR";
     else if (player.noiseLevel >= LOUD_NOISE_THRESHOLD) statusText.textContent = "YOUR FOOTSTEPS CARRY";
     else if (player.noiseLevel > 0) statusText.textContent = "MOVING QUIETLY";
     else statusText.textContent = "THE ROOM IS LISTENING";
@@ -482,7 +687,9 @@
     }
 
     furniture.forEach(drawFurniture);
+    staticWallTiles.forEach(drawStaticWall);
     dynamicWallTiles.forEach(drawMovingWall);
+    activeHazards.forEach(drawHazard);
 
     const exit = centerOf(exitSpot);
     ctx.fillStyle = "#171817";
@@ -500,6 +707,20 @@
     ctx.fillRect(exit.x - 5, exit.y - 9, 11, 18);
   }
 
+  function drawStaticWall(tile) {
+    const [x, y] = tile.split(",").map(Number);
+    const px = x * TILE;
+    const py = y * TILE;
+    ctx.fillStyle = "#292a29";
+    ctx.fillRect(px, py, TILE, TILE);
+    ctx.fillStyle = "#343431";
+    ctx.fillRect(px + 2, py + 2, TILE - 4, 3);
+    ctx.fillStyle = "#222322";
+    ctx.fillRect(px + 2, py + 6, TILE - 4, TILE - 9);
+    ctx.fillStyle = "#1a1b1a";
+    ctx.fillRect(px, py + TILE - 3, TILE, 3);
+  }
+
   function drawMovingWall(tile) {
     const [x, y] = tile.split(",").map(Number);
     const px = x * TILE;
@@ -514,6 +735,62 @@
     ctx.fillRect(px + 5, py + 19, TILE - 10, 2);
     ctx.fillStyle = "#211e21";
     ctx.fillRect(px, py + TILE - 3, TILE, 3);
+  }
+
+  function drawHazard(hazard) {
+    const px = hazard.x * TILE;
+    const py = hazard.y * TILE;
+    if (hazard.type === "wood") {
+      ctx.fillStyle = "#43352b";
+      ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
+      ctx.fillStyle = "#765a42";
+      ctx.fillRect(px + 4, py + 9, TILE - 8, 2);
+      ctx.fillRect(px + 4, py + 21, TILE - 8, 2);
+      ctx.fillStyle = "#241f1b";
+      ctx.fillRect(px + 7, py + 4, 1, TILE - 8);
+      ctx.fillRect(px + 25, py + 4, 1, TILE - 8);
+    } else if (hazard.type === "glass") {
+      ctx.fillStyle = "rgba(102, 139, 151, .22)";
+      ctx.fillRect(px + 4, py + 4, TILE - 8, TILE - 8);
+      ctx.fillStyle = "#a9c5c6";
+      ctx.beginPath();
+      ctx.moveTo(px + 7, py + 29);
+      ctx.lineTo(px + 14, py + 8);
+      ctx.lineTo(px + 18, py + 28);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(px + 21, py + 31);
+      ctx.lineTo(px + 30, py + 12);
+      ctx.lineTo(px + 28, py + 32);
+      ctx.fill();
+      ctx.fillStyle = "#d1ded8";
+      ctx.fillRect(px + 9, py + 20, 2, 8);
+      ctx.fillRect(px + 24, py + 8, 2, 7);
+    } else if (hazard.type === "cans") {
+      ctx.fillStyle = "rgba(0,0,0,.42)";
+      ctx.fillRect(px + 7, py + 28, 27, 4);
+      ctx.fillStyle = "#8b4937";
+      ctx.fillRect(px + 9, py + 12, 12, 16);
+      ctx.fillRect(px + 23, py + 17, 9, 11);
+      ctx.fillStyle = "#c18a57";
+      ctx.fillRect(px + 10, py + 13, 10, 2);
+      ctx.fillRect(px + 24, py + 18, 7, 2);
+      ctx.fillStyle = "#282222";
+      ctx.fillRect(px + 12, py + 17, 2, 6);
+    } else if (hazard.type === "trap") {
+      ctx.fillStyle = "#342c2b";
+      ctx.fillRect(px + 5, py + 8, TILE - 10, TILE - 16);
+      ctx.strokeStyle = "#b34e42";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(px + 20, py + 20, 11, 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#bd6552";
+      ctx.fillRect(px + 9, py + 7, 3, 5);
+      ctx.fillRect(px + 28, py + 7, 3, 5);
+      ctx.fillRect(px + 9, py + 28, 3, 5);
+      ctx.fillRect(px + 28, py + 28, 3, 5);
+    }
   }
 
   function drawFurniture(item) {
@@ -648,7 +925,7 @@
   function render() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawFloor();
-    drawCharacter(ghost, true);
+    [ghost, ...extraEnemies].forEach((enemy) => drawCharacter(enemy, true));
     drawCharacter(player, false);
     drawDarkness();
   }
@@ -668,8 +945,9 @@
     running = false;
     hud.hidden = true;
     resultScreen.hidden = false;
-    nextLevelButton.hidden = !won || currentLevel !== 1;
-    restartButton.textContent = currentLevel === 2 ? "Retry Level 2" : "Play again";
+    nextLevelButton.hidden = !won || currentLevel >= 4;
+    nextLevelButton.textContent = `Continue to Level ${currentLevel + 1}`;
+    restartButton.textContent = currentLevel === 1 ? "Play again" : `Retry Level ${currentLevel}`;
     statusText.textContent = won
       ? "SOMEWHERE, A DOOR CLOSES"
       : timedOut
@@ -685,14 +963,14 @@
           ? "YOU WERE HEARD"
           : "IT FOUND YOU";
     resultTitle.textContent = won
-      ? (currentLevel === 1 ? "The First Silence." : "Shifting Shadows.")
+      ? `${LEVEL_NAMES[currentLevel]}.`
       : timedOut
         ? "The room keeps shifting."
         : detected
           ? "The silence is broken."
           : "You were not alone.";
     resultMessage.textContent = won
-      ? `You reached the exit without waking what waits. Final score: ${score}.`
+      ? `${currentLevel === 3 ? "You crossed the corridor without alerting the patrols." : currentLevel === 4 ? "You escaped the sound trap without being caught." : "You reached the exit without waking what waits."} Final score: ${score}.`
       : timedOut
         ? "The countdown ended before you could reach the exit."
         : detected
@@ -739,7 +1017,7 @@
   window.addEventListener("blur", () => heldKeys.clear());
   startButton.addEventListener("click", () => startLevel(1));
   restartButton.addEventListener("click", () => startLevel(currentLevel));
-  nextLevelButton.addEventListener("click", () => startLevel(2, true));
+  nextLevelButton.addEventListener("click", () => startLevel(currentLevel + 1, true));
   soundButton.addEventListener("click", startAudio);
 
   player = { x: 2.5 * TILE, y: 13.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0 };

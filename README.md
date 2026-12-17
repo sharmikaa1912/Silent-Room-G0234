@@ -13,3 +13,14 @@ Move with **W**, **A**, **S**, **D** or the arrow keys. Hold **Shift** to run.
 Continue after Level 1 to enter a harder room. Walls and furniture shift every
 eight seconds; avoid loud movement and reach the exit before the 60-second
 countdown ends.
+
+## Level 3: Haunted Corridor
+
+Watch the patrols moving in opposite directions and slip past them quietly to
+reach the far door.
+
+## Level 4: The Sound Trap
+
+Broken glass, creaking floorboards, loose objects, and traps move between
+layouts. Stepping on them makes noise and draws the monster; traps also damage
+health.
