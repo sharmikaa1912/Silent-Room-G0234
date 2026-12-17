@@ -26,7 +26,16 @@
             <span class="eyebrow">YOUR TASK</span>
             <span id="objectiveText">Find the memories</span>
           </div>
-          <div class="collectible-count"><span id="memoryCount">0</span><span class="count-divider">/</span>3 <span class="count-label">MEMORIES</span></div>
+          <div class="hud-stats">
+            <div class="collectible-count"><span id="memoryCount">0</span><span class="count-divider">/</span>3 <span class="count-label">MEMORIES</span></div>
+            <div class="noise-indicator">
+              <span class="count-label">MOVEMENT NOISE</span>
+              <div class="noise-meter" id="noiseMeter" role="meter" aria-label="Movement noise" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-level="quiet">
+                <span class="noise-meter-fill" id="noiseMeterFill"></span>
+              </div>
+              <span class="noise-label" id="noiseLabel">QUIET</span>
+            </div>
+          </div>
         </div>
 
         <div class="screen" id="startScreen">
@@ -35,7 +44,7 @@
             <h1>Silent<br><span>Room</span></h1>
             <p class="intro">You woke somewhere you don't remember.<br>Something else remembers you.</p>
             <button class="primary-button" id="startButton" type="button">Enter the room <span aria-hidden="true">→</span></button>
-            <p class="controls-hint">MOVE <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> OR <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></p>
+            <p class="controls-hint">MOVE <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> OR <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd><br>HOLD <kbd>SHIFT</kbd> TO RUN (LOUDER)</p>
           </div>
           <span class="corner-note">HEADPHONES RECOMMENDED</span>
         </div>

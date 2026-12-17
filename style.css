@@ -100,6 +100,7 @@ canvas {
 }
 
 .objective { display: grid; gap: 5px; font-size: 13px; }
+.hud-stats { display: flex; align-items: flex-start; gap: 22px; }
 .eyebrow, .count-label {
   color: #a59a8f;
   font: 9px "DM Mono", monospace;
@@ -108,6 +109,13 @@ canvas {
 .collectible-count { font: 16px "DM Mono", monospace; }
 .count-divider { padding: 0 4px; color: #706c68; }
 .count-label { margin-left: 7px; }
+.noise-indicator { display: grid; justify-items: end; gap: 5px; }
+.noise-indicator .count-label { margin: 0; }
+.noise-meter { width: 110px; height: 4px; overflow: hidden; background: #45413e; }
+.noise-meter-fill { display: block; width: 0; height: 100%; background: #9c8060; transition: width .12s, background-color .12s; }
+.noise-meter[data-level="loud"] .noise-meter-fill { background: #b94d42; }
+.noise-label { color: #a59a8f; font: 8px "DM Mono", monospace; letter-spacing: .12em; }
+.noise-meter[data-level="loud"] + .noise-label { color: #d18473; }
 
 .screen {
   position: absolute;

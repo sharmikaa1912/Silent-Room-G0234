@@ -10,6 +10,9 @@
   const restartButton = document.getElementById("restartButton");
   const soundButton = document.getElementById("soundButton");
   const statusText = document.getElementById("statusText");
+  const noiseMeter = document.getElementById("noiseMeter");
+  const noiseMeterFill = document.getElementById("noiseMeterFill");
+  const noiseLabel = document.getElementById("noiseLabel");
   const objectiveText = document.getElementById("objectiveText");
   const memoryCount = document.getElementById("memoryCount");
   const resultTitle = document.getElementById("resultTitle");
@@ -17,6 +20,10 @@
   const resultEyebrow = document.getElementById("resultEyebrow");
 
   const TILE = 40;
+  const WALK_SPEED = 82;
+  const RUN_SPEED = 175;
+  const QUIET_HEARING_DISTANCE = 90;
+  const LOUD_HEARING_DISTANCE = 300;
   const COLS = 24;
   const ROWS = 16;
   const WIDTH = COLS * TILE;
@@ -102,8 +109,8 @@
   }
 
   function resetGame() {
-    player = { x: 2.5 * TILE, y: 2.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: 175 };
-    ghost = { ...centerOf({ x: 21, y: 2 }), radius: 12, speed: 63, path: [] };
+    player = { x: 2.5 * TILE, y: 2.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0 };
+    ghost = { ...centerOf({ x: 21, y: 2 }), radius: 12, speed: 63, path: [], heardPosition: null };
     memories = memorySpots.map((spot) => ({ ...centerOf(spot), collected: false, phase: Math.random() * Math.PI * 2 }));
     memoryCount.textContent = "0";
     objectiveText.textContent = "Find the memories";
@@ -186,6 +193,9 @@
   }
 
   function update(dt, now) {
+    const previousX = player.x;
+    const previousY = player.y;
+    player.speed = heldKeys.has("Shift") ? RUN_SPEED : WALK_SPEED;
     let dx = 0;
     let dy = 0;
     if (heldKeys.has("ArrowLeft") || heldKeys.has("a")) dx--;
@@ -200,9 +210,24 @@
       moveEntity(player, dx * player.speed * dt, dy * player.speed * dt);
     }
 
+    const movementSpeed = Math.hypot(player.x - previousX, player.y - previousY) / dt;
+    player.noiseLevel = Math.min(movementSpeed / RUN_SPEED, 1);
+    const hearingDistance = QUIET_HEARING_DISTANCE
+      + (LOUD_HEARING_DISTANCE - QUIET_HEARING_DISTANCE) * player.noiseLevel * player.noiseLevel;
+    const playerHeard = player.noiseLevel > 0
+      && Math.hypot(player.x - ghost.x, player.y - ghost.y) <= hearingDistance;
+    if (playerHeard) ghost.heardPosition = { x: player.x, y: player.y };
+
+    const noisePercent = Math.round(player.noiseLevel * 100);
+    const noiseLevel = noisePercent >= 65 ? "loud" : noisePercent > 0 ? "quiet" : "still";
+    noiseMeterFill.style.width = `${noisePercent}%`;
+    noiseMeter.setAttribute("aria-valuenow", String(noisePercent));
+    noiseMeter.dataset.level = noiseLevel;
+    noiseLabel.textContent = noiseLevel === "loud" ? "LOUD" : noiseLevel === "quiet" ? "QUIET" : "STILL";
+
     pathTimer -= dt;
     if (pathTimer <= 0) {
-      ghost.path = findPath(ghost, player);
+      ghost.path = ghost.heardPosition ? findPath(ghost, ghost.heardPosition) : [];
       pathTimer = .32;
     }
     if (ghost.path.length) {
@@ -226,7 +251,11 @@
     });
 
     const threatDistance = Math.hypot(player.x - ghost.x, player.y - ghost.y);
-    statusText.textContent = threatDistance < 150 ? "IT HEARD YOU" : (memories.every((item) => item.collected) ? "THE EXIT IS OPEN" : "THE ROOM IS LISTENING");
+    if (playerHeard) statusText.textContent = "IT HEARD YOU";
+    else if (threatDistance < 150) statusText.textContent = "IT IS NEAR";
+    else if (player.noiseLevel >= .65) statusText.textContent = "YOUR FOOTSTEPS CARRY";
+    else if (player.noiseLevel > 0) statusText.textContent = "MOVING QUIETLY";
+    else statusText.textContent = memories.every((item) => item.collected) ? "THE EXIT IS OPEN" : "THE ROOM IS LISTENING";
     if (threatDistance < 25) finish(false);
     const exit = centerOf(exitSpot);
     if (memories.every((item) => item.collected) && Math.hypot(player.x - exit.x, player.y - exit.y) < 24) finish(true);
@@ -546,7 +575,7 @@
   restartButton.addEventListener("click", resetGame);
   soundButton.addEventListener("click", startAudio);
 
-  player = { x: 2.5 * TILE, y: 2.5 * TILE, radius: 10, facing: { x: 1, y: 0 } };
+  player = { x: 2.5 * TILE, y: 2.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0 };
   ghost = { ...centerOf({ x: 21, y: 2 }), radius: 12 };
   memories = memorySpots.map((spot) => ({ ...centerOf(spot), collected: false, phase: 0 }));
   drawFloor();
