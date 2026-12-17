@@ -125,11 +125,23 @@
   }
 
   function collidesCircle(x, y, radius) {
-    const points = [
-      [x - radius, y - radius], [x + radius, y - radius],
-      [x - radius, y + radius], [x + radius, y + radius]
-    ];
-    return points.some(([px, py]) => isWallAt(px, py));
+    const minX = Math.floor((x - radius) / TILE);
+    const maxX = Math.floor((x + radius) / TILE);
+    const minY = Math.floor((y - radius) / TILE);
+    const maxY = Math.floor((y + radius) / TILE);
+
+    for (let ty = minY; ty <= maxY; ty++) {
+      for (let tx = minX; tx <= maxX; tx++) {
+        if (!isWallAt((tx + .5) * TILE, (ty + .5) * TILE)) continue;
+        const nearestX = Math.max(tx * TILE, Math.min(x, (tx + 1) * TILE));
+        const nearestY = Math.max(ty * TILE, Math.min(y, (ty + 1) * TILE));
+        const distanceX = x - nearestX;
+        const distanceY = y - nearestY;
+        if (distanceX * distanceX + distanceY * distanceY < radius * radius) return true;
+      }
+    }
+
+    return false;
   }
 
   function moveEntity(entity, dx, dy) {
