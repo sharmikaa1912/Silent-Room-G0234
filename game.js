@@ -10,6 +10,12 @@
   const restartButton = document.getElementById("restartButton");
   const soundButton = document.getElementById("soundButton");
   const statusText = document.getElementById("statusText");
+  const scoreValue = document.getElementById("scoreValue");
+  const timerValue = document.getElementById("timerValue");
+  const healthStatus = document.getElementById("healthStatus");
+  const healthValue = document.getElementById("healthValue");
+  const healthMeter = document.getElementById("healthMeter");
+  const healthMeterFill = document.getElementById("healthMeterFill");
   const noiseMeter = document.getElementById("noiseMeter");
   const noiseMeterFill = document.getElementById("noiseMeterFill");
   const noiseLabel = document.getElementById("noiseLabel");
@@ -25,6 +31,10 @@
   const LOUD_NOISE_THRESHOLD = .65;
   const QUIET_HEARING_DISTANCE = 90;
   const LOUD_HEARING_DISTANCE = 300;
+  const HEALTH_DRAIN_DISTANCE = 150;
+  const HEALTH_DRAIN_RATE = 18;
+  const HEALTH_RECOVERY_RATE = 8;
+  const MEMORY_SCORE = 100;
   const COLS = 24;
   const ROWS = 16;
   const WIDTH = COLS * TILE;
@@ -109,13 +119,16 @@
   let audioContext = null;
   let soundOn = false;
   let lastScare = 0;
+  let score = 0;
+  let elapsedTime = 0;
+  let displayedSeconds = -1;
 
   function centerOf(tile) {
     return { x: (tile.x + .5) * TILE, y: (tile.y + .5) * TILE };
   }
 
   function resetGame() {
-    player = { x: 2.5 * TILE, y: 2.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0 };
+    player = { x: 2.5 * TILE, y: 2.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0, health: 100 };
     ghost = {
       ...centerOf(patrolSpots[0]),
       radius: 12,
@@ -126,6 +139,16 @@
       heardPosition: null
     };
     memories = memorySpots.map((spot) => ({ ...centerOf(spot), collected: false, phase: Math.random() * Math.PI * 2 }));
+    score = 0;
+    elapsedTime = 0;
+    displayedSeconds = -1;
+    scoreValue.textContent = "0000";
+    updateTimer();
+    updateHealthHud();
+    noiseMeterFill.style.width = "0%";
+    noiseMeter.setAttribute("aria-valuenow", "0");
+    noiseMeter.dataset.level = "still";
+    noiseLabel.textContent = "STILL";
     memoryCount.textContent = "0";
     objectiveText.textContent = "Find the memories";
     statusText.textContent = "THE ROOM IS LISTENING";
@@ -137,6 +160,22 @@
     lastTime = performance.now();
     pathTimer = 0;
     requestAnimationFrame(loop);
+  }
+
+  function updateTimer() {
+    const seconds = Math.floor(elapsedTime);
+    if (seconds === displayedSeconds) return;
+    displayedSeconds = seconds;
+    const minutes = Math.floor(seconds / 60);
+    timerValue.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+
+  function updateHealthHud() {
+    const health = Math.ceil(player.health);
+    healthValue.textContent = `${health}%`;
+    healthMeterFill.style.width = `${health}%`;
+    healthMeter.setAttribute("aria-valuenow", String(health));
+    healthStatus.dataset.level = health <= 30 ? "critical" : health <= 60 ? "warning" : "healthy";
   }
 
   function isWallAt(x, y) {
@@ -219,6 +258,9 @@
   }
 
   function update(dt, now) {
+    elapsedTime += dt;
+    updateTimer();
+
     const previousX = player.x;
     const previousY = player.y;
     player.speed = heldKeys.has("Shift") ? RUN_SPEED : WALK_SPEED;
@@ -236,7 +278,7 @@
       moveEntity(player, dx * player.speed * dt, dy * player.speed * dt);
     }
 
-    const movementSpeed = Math.hypot(player.x - previousX, player.y - previousY) / dt;
+    const movementSpeed = dt > 0 ? Math.hypot(player.x - previousX, player.y - previousY) / dt : 0;
     player.noiseLevel = Math.min(movementSpeed / RUN_SPEED, 1);
     const hearingDistance = QUIET_HEARING_DISTANCE
       + (LOUD_HEARING_DISTANCE - QUIET_HEARING_DISTANCE) * player.noiseLevel * player.noiseLevel;
@@ -292,9 +334,20 @@
       return;
     }
 
+    const threatDistance = Math.hypot(player.x - ghost.x, player.y - ghost.y);
+    const threatened = ghost.mode === "chase" && threatDistance < HEALTH_DRAIN_DISTANCE;
+    player.health = Math.max(0, Math.min(100, player.health + (threatened ? -HEALTH_DRAIN_RATE : HEALTH_RECOVERY_RATE) * dt));
+    updateHealthHud();
+    if (player.health === 0) {
+      finish(false);
+      return;
+    }
+
     memories.forEach((memory) => {
       if (!memory.collected && Math.hypot(player.x - memory.x, player.y - memory.y) < 23) {
         memory.collected = true;
+        score += MEMORY_SCORE;
+        scoreValue.textContent = String(score).padStart(4, "0");
         const count = memories.filter((item) => item.collected).length;
         memoryCount.textContent = String(count);
         objectiveText.textContent = count === memories.length ? "Reach the marked door" : "Find the memories";
@@ -303,7 +356,6 @@
       }
     });
 
-    const threatDistance = Math.hypot(player.x - ghost.x, player.y - ghost.y);
     if (playerHeard) statusText.textContent = "IT HEARD YOU";
     else if (threatDistance < 150) statusText.textContent = "IT IS NEAR";
     else if (player.noiseLevel >= LOUD_NOISE_THRESHOLD) statusText.textContent = "YOUR FOOTSTEPS CARRY";

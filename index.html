@@ -21,20 +21,41 @@
       <section class="game-frame" aria-label="Silent Room game">
         <canvas id="gameCanvas" width="960" height="640" aria-label="Top-down horror game. Use W, A, S, D or arrow keys to move."></canvas>
 
-        <div class="hud" id="hud" hidden>
-          <div class="objective">
-            <span class="eyebrow">YOUR TASK</span>
-            <span id="objectiveText">Find the memories</span>
-          </div>
-          <div class="hud-stats">
-            <div class="collectible-count"><span id="memoryCount">0</span><span class="count-divider">/</span>3 <span class="count-label">MEMORIES</span></div>
-            <div class="noise-indicator">
-              <span class="count-label">MOVEMENT NOISE</span>
-              <div class="noise-meter" id="noiseMeter" role="meter" aria-label="Movement noise" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-level="quiet">
-                <span class="noise-meter-fill" id="noiseMeterFill"></span>
-              </div>
-              <span class="noise-label" id="noiseLabel">QUIET</span>
+        <div class="hud" id="hud" role="group" aria-label="Game status" hidden>
+          <div class="hud-dashboard">
+            <div class="hud-metric">
+              <span class="hud-label">SCORE</span>
+              <strong class="hud-value" id="scoreValue">0000</strong>
             </div>
+            <div class="hud-metric">
+              <span class="hud-label">TIME</span>
+              <strong class="hud-value" id="timerValue">00:00</strong>
+            </div>
+            <div class="hud-meter" id="healthStatus" data-level="healthy">
+              <div class="hud-meter-heading">
+                <span class="hud-label">HEALTH</span>
+                <span class="hud-meter-value" id="healthValue">100%</span>
+              </div>
+              <div class="meter-track" id="healthMeter" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <span class="meter-fill health-meter-fill" id="healthMeterFill"></span>
+              </div>
+            </div>
+            <div class="hud-meter">
+              <div class="hud-meter-heading">
+                <span class="hud-label">NOISE LEVEL</span>
+                <span class="hud-meter-value" id="noiseLabel">STILL</span>
+              </div>
+              <div class="meter-track noise-meter" id="noiseMeter" role="meter" aria-label="Movement noise" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-level="still">
+                <span class="meter-fill noise-meter-fill" id="noiseMeterFill"></span>
+              </div>
+            </div>
+          </div>
+          <div class="hud-objectives">
+            <div class="objective">
+              <span class="hud-label">YOUR TASK</span>
+              <span id="objectiveText">Find the memories</span>
+            </div>
+            <div class="collectible-count"><span id="memoryCount">0</span><span class="count-divider">/</span>3 <span class="hud-label">MEMORIES</span></div>
           </div>
         </div>
 
