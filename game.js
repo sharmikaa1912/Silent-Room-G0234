@@ -165,11 +165,23 @@
     return false;
   }
 
+  function circlesOverlap(first, second) {
+    const radius = first.radius + second.radius;
+    const dx = first.x - second.x;
+    const dy = first.y - second.y;
+    return dx * dx + dy * dy <= radius * radius;
+  }
+
   function moveEntity(entity, dx, dy) {
-    const nextX = entity.x + dx;
-    if (!collidesCircle(nextX, entity.y, entity.radius)) entity.x = nextX;
-    const nextY = entity.y + dy;
-    if (!collidesCircle(entity.x, nextY, entity.radius)) entity.y = nextY;
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / Math.max(1, entity.radius / 2)));
+    const stepX = dx / steps;
+    const stepY = dy / steps;
+    for (let i = 0; i < steps; i++) {
+      const nextX = entity.x + stepX;
+      if (!collidesCircle(nextX, entity.y, entity.radius)) entity.x = nextX;
+      const nextY = entity.y + stepY;
+      if (!collidesCircle(entity.x, nextY, entity.radius)) entity.y = nextY;
+    }
   }
 
   function findPath(from, to) {
@@ -275,6 +287,11 @@
       else moveEntity(ghost, vx / distance * ghost.speed * dt, vy / distance * ghost.speed * dt);
     }
 
+    if (circlesOverlap(player, ghost)) {
+      finish(false);
+      return;
+    }
+
     memories.forEach((memory) => {
       if (!memory.collected && Math.hypot(player.x - memory.x, player.y - memory.y) < 23) {
         memory.collected = true;
@@ -292,7 +309,6 @@
     else if (player.noiseLevel >= LOUD_NOISE_THRESHOLD) statusText.textContent = "YOUR FOOTSTEPS CARRY";
     else if (player.noiseLevel > 0) statusText.textContent = "MOVING QUIETLY";
     else statusText.textContent = memories.every((item) => item.collected) ? "THE EXIT IS OPEN" : "THE ROOM IS LISTENING";
-    if (threatDistance < 25) finish(false);
     const exit = centerOf(exitSpot);
     if (memories.every((item) => item.collected) && Math.hypot(player.x - exit.x, player.y - exit.y) < 24) finish(true);
     if (soundOn && threatDistance < 220 && now - lastScare > 1800) {
