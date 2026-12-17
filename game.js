@@ -50,6 +50,39 @@
   horizontal(12, 9, 13, [11]);
   horizontal(12, 17, 22, [19, 21]);
 
+  const furniture = [
+    { type: "bed", x: 3, y: 2, w: 2, h: 2 },
+    { type: "dresser", x: 5, y: 2, w: 1, h: 1 },
+    { type: "sofa", x: 2, y: 7, w: 2, h: 1 },
+    { type: "chair", x: 5, y: 7, w: 1, h: 1 },
+    { type: "cabinet", x: 9, y: 2, w: 1, h: 1 },
+    { type: "desk", x: 12, y: 3, w: 2, h: 1 },
+    { type: "cabinet", x: 17, y: 2, w: 1, h: 1 },
+    { type: "bed", x: 17, y: 6, w: 2, h: 2 },
+    { type: "table", x: 9, y: 10, w: 2, h: 1 },
+    { type: "sofa", x: 2, y: 13, w: 2, h: 1 },
+    { type: "dresser", x: 17, y: 10, w: 1, h: 1 },
+    { type: "chair", x: 18, y: 13, w: 1, h: 1 }
+  ];
+  const furnitureTiles = new Set();
+  furniture.forEach((item) => {
+    for (let y = item.y; y < item.y + item.h; y++) {
+      for (let x = item.x; x < item.x + item.w; x++) furnitureTiles.add(`${x},${y}`);
+    }
+  });
+
+  const doors = [
+    { x: 7, y: 6, side: "vertical" }, { x: 7, y: 10, side: "vertical" },
+    { x: 15, y: 4, side: "vertical" }, { x: 15, y: 8, side: "vertical" },
+    { x: 15, y: 11, side: "vertical" }, { x: 11, y: 7, side: "vertical" },
+    { x: 20, y: 5, side: "vertical" }, { x: 20, y: 12, side: "vertical" },
+    { x: 3, y: 5, side: "horizontal" }, { x: 11, y: 5, side: "horizontal" },
+    { x: 4, y: 9, side: "horizontal" }, { x: 12, y: 9, side: "horizontal" },
+    { x: 19, y: 9, side: "horizontal" }, { x: 4, y: 12, side: "horizontal" },
+    { x: 11, y: 12, side: "horizontal" }, { x: 19, y: 12, side: "horizontal" },
+    { x: 21, y: 12, side: "horizontal" }
+  ];
+
   const memorySpots = [{ x: 4, y: 13 }, { x: 12, y: 2 }, { x: 22, y: 8 }];
   const exitSpot = { x: 22, y: 13 };
   const heldKeys = new Set();
@@ -88,7 +121,7 @@
   function isWallAt(x, y) {
     const tx = Math.floor(x / TILE);
     const ty = Math.floor(y / TILE);
-    return tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS || map[ty][tx] === 1;
+    return tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS || map[ty][tx] === 1 || furnitureTiles.has(`${tx},${ty}`);
   }
 
   function collidesCircle(x, y, radius) {
@@ -124,7 +157,7 @@
         const x = current.x + dx;
         const y = current.y + dy;
         const key = `${x},${y}`;
-        if (x < 0 || y < 0 || x >= COLS || y >= ROWS || map[y][x] || visited.has(key)) continue;
+        if (x < 0 || y < 0 || x >= COLS || y >= ROWS || map[y][x] || furnitureTiles.has(key) || visited.has(key)) continue;
         visited.set(key, current);
         queue.push({ x, y });
       }
@@ -192,37 +225,173 @@
   }
 
   function drawFloor() {
-    ctx.fillStyle = "#191a1c";
+    ctx.fillStyle = "#15191a";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
         const px = x * TILE;
         const py = y * TILE;
         if (map[y][x]) {
-          ctx.fillStyle = "#28282a";
+          ctx.fillStyle = "#292a29";
           ctx.fillRect(px, py, TILE, TILE);
-          ctx.fillStyle = "rgba(255,255,255,.025)";
-          ctx.fillRect(px + 2, py + 2, TILE - 4, 2);
-          ctx.fillStyle = "rgba(0,0,0,.24)";
+          ctx.fillStyle = "#343431";
+          ctx.fillRect(px + 2, py + 2, TILE - 4, 3);
+          ctx.fillStyle = "#222322";
+          ctx.fillRect(px + 2, py + 6, TILE - 4, TILE - 9);
+          ctx.fillStyle = "#1a1b1a";
           ctx.fillRect(px, py + TILE - 3, TILE, 3);
+          ctx.fillStyle = "#242523";
+          ctx.fillRect(px + ((y % 2) * 19) + 2, py + 19, 1, 16);
+          ctx.fillRect(px + ((y % 2) * 19) + 20, py + 7, 1, 12);
         } else {
-          ctx.fillStyle = (x + y) % 2 ? "#1b1b1d" : "#1d1d1f";
+          const shade = (x * 7 + y * 11) % 5;
+          ctx.fillStyle = ["#20201e", "#22211e", "#1e201f", "#22201e", "#1c1e1d"][shade];
           ctx.fillRect(px, py, TILE, TILE);
-          ctx.strokeStyle = "rgba(220,210,195,.025)";
-          ctx.strokeRect(px, py, TILE, TILE);
+          ctx.fillStyle = "rgba(8,9,9,.25)";
+          ctx.fillRect(px + 1, py + 1, TILE - 2, 1);
+          ctx.fillStyle = "rgba(0,0,0,.22)";
+          ctx.fillRect(px + 1, py + TILE - 2, TILE - 2, 1);
+          const plank = (x + y * 3) % 3;
+          ctx.fillStyle = "rgba(119,91,67,.12)";
+          ctx.fillRect(px + 5, py + 10 + plank * 7, 8 + ((x * 3 + y) % 8), 1);
+          ctx.fillRect(px + 24, py + 29 - plank * 4, 7, 1);
+          if ((x * 17 + y * 13) % 13 === 0) {
+            ctx.fillStyle = "rgba(111,38,35,.28)";
+            ctx.fillRect(px + 9, py + 23, 4, 2);
+            ctx.fillRect(px + 12, py + 25, 2, 2);
+          }
         }
       }
     }
 
+    doors.forEach(drawDoorway);
+    furniture.forEach(drawFurniture);
+
     const exit = centerOf(exitSpot);
-    ctx.fillStyle = memories.every((item) => item.collected) ? "#9e7160" : "#48403c";
-    ctx.fillRect(exit.x - 12, exit.y - 17, 24, 34);
-    ctx.fillStyle = "#171719";
-    ctx.fillRect(exit.x - 8, exit.y - 13, 16, 26);
-    ctx.fillStyle = "#c59a72";
-    ctx.beginPath();
-    ctx.arc(exit.x + 5, exit.y + 1, 1.5, 0, Math.PI * 2);
-    ctx.fill();
+    const unlocked = memories.every((item) => item.collected);
+    ctx.fillStyle = "#171817";
+    ctx.fillRect(exit.x - 13, exit.y - 18, 26, 36);
+    ctx.fillStyle = "#565047";
+    ctx.fillRect(exit.x - 11, exit.y - 17, 22, 3);
+    ctx.fillRect(exit.x - 11, exit.y + 14, 22, 3);
+    ctx.fillRect(exit.x - 11, exit.y - 14, 3, 28);
+    ctx.fillRect(exit.x + 8, exit.y - 14, 3, 28);
+    ctx.fillStyle = unlocked ? "#74463c" : "#353536";
+    ctx.fillRect(exit.x - 7, exit.y - 12, 15, 25);
+    ctx.fillStyle = unlocked ? "#d19b63" : "#77705f";
+    ctx.fillRect(exit.x + 3, exit.y, 2, 3);
+    ctx.fillStyle = unlocked ? "rgba(164,76,51,.18)" : "rgba(0,0,0,.16)";
+    ctx.fillRect(exit.x - 5, exit.y - 9, 11, 18);
+  }
+
+  function drawDoorway(door) {
+    const px = door.x * TILE;
+    const py = door.y * TILE;
+    ctx.fillStyle = "#514a3e";
+    if (door.side === "vertical") {
+      ctx.fillRect(px + 2, py + 3, 3, TILE - 6);
+      ctx.fillRect(px + TILE - 5, py + 3, 3, TILE - 6);
+      ctx.fillStyle = "#928167";
+      ctx.fillRect(px + 5, py + 4, 2, 5);
+      ctx.fillRect(px + 5, py + TILE - 9, 2, 5);
+      ctx.fillStyle = "#674c3c";
+      ctx.fillRect(px + 8, py + 6, 3, 18);
+      ctx.fillStyle = "#a27b56";
+      ctx.fillRect(px + 10, py + 8, 2, 2);
+      ctx.fillStyle = "#121414";
+      ctx.fillRect(px + 13, py + 10, 2, 20);
+    } else {
+      ctx.fillRect(px + 3, py + 2, TILE - 6, 3);
+      ctx.fillRect(px + 3, py + TILE - 5, TILE - 6, 3);
+      ctx.fillStyle = "#928167";
+      ctx.fillRect(px + 4, py + 5, 5, 2);
+      ctx.fillRect(px + TILE - 9, py + 5, 5, 2);
+      ctx.fillStyle = "#674c3c";
+      ctx.fillRect(px + 6, py + 8, 18, 3);
+      ctx.fillStyle = "#a27b56";
+      ctx.fillRect(px + 8, py + 10, 2, 2);
+      ctx.fillStyle = "#121414";
+      ctx.fillRect(px + 10, py + 13, 20, 2);
+    }
+  }
+
+  function drawFurniture(item) {
+    const x = item.x * TILE;
+    const y = item.y * TILE;
+    const w = item.w * TILE;
+    const h = item.h * TILE;
+    ctx.fillStyle = "rgba(0,0,0,.48)";
+    ctx.fillRect(x + 5, y + 7, w - 1, h - 1);
+
+    if (item.type === "bed") {
+      ctx.fillStyle = "#332923";
+      ctx.fillRect(x + 3, y + 4, w - 7, h - 8);
+      ctx.fillStyle = "#635047";
+      ctx.fillRect(x + 5, y + 5, w - 11, h - 12);
+      ctx.fillStyle = "#76695a";
+      ctx.fillRect(x + 7, y + 7, 18, 11);
+      ctx.fillRect(x + 28, y + 7, 18, 11);
+      ctx.fillStyle = "#4b3130";
+      ctx.fillRect(x + 5, y + 20, w - 11, h - 28);
+      ctx.fillStyle = "#765047";
+      ctx.fillRect(x + 9, y + 22, w - 19, 2);
+      ctx.fillStyle = "#271f1c";
+      ctx.fillRect(x + 5, y + h - 7, w - 11, 3);
+    } else if (item.type === "sofa") {
+      ctx.fillStyle = "#302725";
+      ctx.fillRect(x + 3, y + 8, w - 7, h - 13);
+      ctx.fillStyle = "#5b3b38";
+      ctx.fillRect(x + 6, y + 5, w - 13, 9);
+      ctx.fillRect(x + 6, y + 15, 22, h - 22);
+      ctx.fillRect(x + 31, y + 15, w - 39, h - 22);
+      ctx.fillStyle = "#79554a";
+      ctx.fillRect(x + 9, y + 7, w - 19, 2);
+      ctx.fillStyle = "#211d1a";
+      ctx.fillRect(x + 8, y + h - 5, 4, 5);
+      ctx.fillRect(x + w - 13, y + h - 5, 4, 5);
+    } else if (item.type === "dresser" || item.type === "cabinet") {
+      ctx.fillStyle = "#292420";
+      ctx.fillRect(x + 4, y + 3, w - 8, h - 6);
+      ctx.fillStyle = "#574536";
+      ctx.fillRect(x + 6, y + 5, w - 12, h - 10);
+      ctx.fillStyle = "#756047";
+      ctx.fillRect(x + 8, y + 8, w - 16, 2);
+      ctx.fillRect(x + 8, y + 17, w - 16, 2);
+      ctx.fillStyle = "#b08a5a";
+      ctx.fillRect(x + w / 2 - 1, y + 12, 2, 2);
+      ctx.fillRect(x + w / 2 - 1, y + 21, 2, 2);
+      ctx.fillStyle = "#211d19";
+      ctx.fillRect(x + 5, y + h - 4, w - 10, 3);
+    } else if (item.type === "desk") {
+      ctx.fillStyle = "#30251f";
+      ctx.fillRect(x + 4, y + 5, w - 8, 9);
+      ctx.fillStyle = "#68503b";
+      ctx.fillRect(x + 6, y + 4, w - 12, 5);
+      ctx.fillStyle = "#332920";
+      ctx.fillRect(x + 7, y + 14, 4, h - 18);
+      ctx.fillRect(x + w - 11, y + 14, 4, h - 18);
+      ctx.fillStyle = "#d4aa65";
+      ctx.fillRect(x + w - 15, y + 6, 3, 3);
+    } else if (item.type === "table") {
+      ctx.fillStyle = "#29231e";
+      ctx.fillRect(x + 5, y + 6, w - 10, h - 12);
+      ctx.fillStyle = "#69503b";
+      ctx.fillRect(x + 7, y + 7, w - 14, h - 16);
+      ctx.fillStyle = "#33271f";
+      ctx.fillRect(x + 8, y + h - 7, 4, 6);
+      ctx.fillRect(x + w - 12, y + h - 7, 4, 6);
+      ctx.fillStyle = "#a34838";
+      ctx.fillRect(x + w / 2 - 3, y + h / 2 - 2, 6, 4);
+    } else if (item.type === "chair") {
+      ctx.fillStyle = "#342a22";
+      ctx.fillRect(x + 8, y + 3, w - 16, 11);
+      ctx.fillStyle = "#77513a";
+      ctx.fillRect(x + 10, y + 5, w - 20, 7);
+      ctx.fillStyle = "#4a3428";
+      ctx.fillRect(x + 9, y + 15, w - 18, 9);
+      ctx.fillRect(x + 11, y + 24, 3, 6);
+      ctx.fillRect(x + w - 14, y + 24, 3, 6);
+    }
   }
 
   function drawMemory(memory, now) {
@@ -232,9 +401,13 @@
     ctx.translate(memory.x, memory.y + bob);
     ctx.rotate(Math.PI / 4);
     ctx.shadowColor = "#c89d7d";
-    ctx.shadowBlur = 18;
-    ctx.fillStyle = "#c89d7d";
-    ctx.fillRect(-6, -6, 12, 12);
+    ctx.shadowBlur = 9;
+    ctx.fillStyle = "#754b3c";
+    ctx.fillRect(-8, -8, 16, 16);
+    ctx.fillStyle = "#d1a46e";
+    ctx.fillRect(-5, -6, 10, 12);
+    ctx.fillStyle = "#f0d7a1";
+    ctx.fillRect(-2, -3, 4, 6);
     ctx.restore();
   }
 
@@ -243,40 +416,47 @@
     ctx.translate(entity.x, entity.y);
     if (isGhost) {
       ctx.shadowColor = "#9c3030";
-      ctx.shadowBlur = 23;
-      ctx.fillStyle = "rgba(139, 43, 42, .88)";
-      ctx.beginPath();
-      ctx.arc(0, 0, entity.radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#e3c9b2";
-      ctx.fillRect(-5, -3, 3, 3);
-      ctx.fillRect(3, -3, 3, 3);
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "#4d2928";
+      ctx.fillRect(-9, -10, 18, 20);
+      ctx.fillRect(-12, -5, 24, 10);
+      ctx.fillStyle = "#7e3936";
+      ctx.fillRect(-7, -8, 14, 14);
+      ctx.fillStyle = "#d4ba91";
+      ctx.fillRect(-5, -4, 3, 3);
+      ctx.fillRect(3, -4, 3, 3);
+      ctx.fillStyle = "#241c1b";
+      ctx.fillRect(-2, 2, 4, 5);
     } else {
       ctx.shadowColor = "#d4b28d";
       ctx.shadowBlur = 12;
-      ctx.fillStyle = "#d7c4a8";
-      ctx.beginPath();
-      ctx.arc(0, 0, entity.radius, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = "#3c332a";
+      ctx.fillRect(-9, -8, 18, 18);
+      ctx.fillStyle = "#d3b88e";
+      ctx.fillRect(-7, -9, 14, 14);
+      ctx.fillStyle = "#a47d59";
+      ctx.fillRect(-7, 4, 14, 5);
+      ctx.fillStyle = "#292522";
+      ctx.fillRect(-6, 9, 4, 3);
+      ctx.fillRect(2, 9, 4, 3);
       ctx.fillStyle = "#33302d";
-      ctx.beginPath();
-      ctx.arc(entity.facing.x * 4, entity.facing.y * 4, 2.3, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(entity.facing.x * 4 - 1, entity.facing.y * 4 - 1, 2, 2);
     }
     ctx.restore();
   }
 
   function drawDarkness() {
-    const lightFalloff = ctx.createRadialGradient(player.x, player.y, 70, player.x, player.y, 370);
+    const lightFalloff = ctx.createRadialGradient(player.x, player.y, 70, player.x, player.y, 700);
     lightFalloff.addColorStop(0, "rgba(3,4,7,.08)");
-    lightFalloff.addColorStop(.48, "rgba(3,4,7,.58)");
-    lightFalloff.addColorStop(1, "rgba(3,4,7,.96)");
+    lightFalloff.addColorStop(.45, "rgba(3,4,7,.32)");
+    lightFalloff.addColorStop(.8, "rgba(3,4,7,.52)");
+    lightFalloff.addColorStop(1, "rgba(3,4,7,.68)");
     ctx.fillStyle = lightFalloff;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    const vignette = ctx.createRadialGradient(player.x, player.y, 150, player.x, player.y, 470);
+    const vignette = ctx.createRadialGradient(player.x, player.y, 200, player.x, player.y, 800);
     vignette.addColorStop(0, "rgba(0,0,0,0)");
-    vignette.addColorStop(1, "rgba(0,0,0,.38)");
+    vignette.addColorStop(1, "rgba(0,0,0,.18)");
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
   }

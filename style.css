@@ -12,8 +12,9 @@
 * { box-sizing: border-box; }
 
 body {
-  min-width: 320px;
+  min-width: 0;
   min-height: 100vh;
+  min-height: 100svh;
   margin: 0;
   display: grid;
   place-items: center;
@@ -25,8 +26,8 @@ body {
 button { font: inherit; }
 
 .game-shell {
-  width: min(1120px, calc(100vw - 48px));
-  margin: 28px auto;
+  width: min(1280px, calc(100vw - 64px), calc((100svh - 176px) * 1.5));
+  margin: 0 auto;
 }
 
 .topbar, .bottom-bar {
@@ -80,7 +81,12 @@ button { font: inherit; }
   box-shadow: 0 24px 80px rgba(0, 0, 0, .45);
 }
 
-canvas { display: block; width: 100%; height: 100%; }
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
 
 .hud {
   position: absolute;
@@ -111,8 +117,8 @@ canvas { display: block; width: 100%; height: 100%; }
   padding: 28px;
   text-align: center;
   background:
-    radial-gradient(ellipse at 50% 47%, rgba(9, 10, 13, .57), rgba(7, 8, 10, .93) 69%),
-    linear-gradient(90deg, rgba(9, 10, 13, .55), transparent 50%, rgba(9, 10, 13, .55));
+    radial-gradient(ellipse at 50% 47%, rgba(9, 10, 13, .32), rgba(7, 8, 10, .78) 69%),
+    linear-gradient(90deg, rgba(9, 10, 13, .28), transparent 50%, rgba(9, 10, 13, .28));
 }
 
 .screen[hidden], .hud[hidden] { display: none; }
@@ -186,7 +192,7 @@ kbd {
   .topbar { height: 44px; }
   .status { font-size: 8px; }
   .wordmark { font-size: 12px; }
-  .game-frame { min-height: 330px; aspect-ratio: 3 / 2; }
+  .game-frame { min-height: 0; aspect-ratio: 3 / 2; }
   .screen { padding: 18px; }
   .intro { font-size: 11px; }
   .hud { inset: 13px 14px auto; }
