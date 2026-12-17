@@ -22,6 +22,7 @@
   const TILE = 40;
   const WALK_SPEED = 82;
   const RUN_SPEED = 175;
+  const LOUD_NOISE_THRESHOLD = .65;
   const QUIET_HEARING_DISTANCE = 90;
   const LOUD_HEARING_DISTANCE = 300;
   const COLS = 24;
@@ -214,12 +215,12 @@
     player.noiseLevel = Math.min(movementSpeed / RUN_SPEED, 1);
     const hearingDistance = QUIET_HEARING_DISTANCE
       + (LOUD_HEARING_DISTANCE - QUIET_HEARING_DISTANCE) * player.noiseLevel * player.noiseLevel;
-    const playerHeard = player.noiseLevel > 0
+    const playerHeard = player.noiseLevel >= LOUD_NOISE_THRESHOLD
       && Math.hypot(player.x - ghost.x, player.y - ghost.y) <= hearingDistance;
     if (playerHeard) ghost.heardPosition = { x: player.x, y: player.y };
 
     const noisePercent = Math.round(player.noiseLevel * 100);
-    const noiseLevel = noisePercent >= 65 ? "loud" : noisePercent > 0 ? "quiet" : "still";
+    const noiseLevel = player.noiseLevel >= LOUD_NOISE_THRESHOLD ? "loud" : noisePercent > 0 ? "quiet" : "still";
     noiseMeterFill.style.width = `${noisePercent}%`;
     noiseMeter.setAttribute("aria-valuenow", String(noisePercent));
     noiseMeter.dataset.level = noiseLevel;
@@ -253,7 +254,7 @@
     const threatDistance = Math.hypot(player.x - ghost.x, player.y - ghost.y);
     if (playerHeard) statusText.textContent = "IT HEARD YOU";
     else if (threatDistance < 150) statusText.textContent = "IT IS NEAR";
-    else if (player.noiseLevel >= .65) statusText.textContent = "YOUR FOOTSTEPS CARRY";
+    else if (player.noiseLevel >= LOUD_NOISE_THRESHOLD) statusText.textContent = "YOUR FOOTSTEPS CARRY";
     else if (player.noiseLevel > 0) statusText.textContent = "MOVING QUIETLY";
     else statusText.textContent = memories.every((item) => item.collected) ? "THE EXIT IS OPEN" : "THE ROOM IS LISTENING";
     if (threatDistance < 25) finish(false);
