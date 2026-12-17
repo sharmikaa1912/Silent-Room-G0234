@@ -20,7 +20,7 @@
   const noiseMeterFill = document.getElementById("noiseMeterFill");
   const noiseLabel = document.getElementById("noiseLabel");
   const objectiveText = document.getElementById("objectiveText");
-  const memoryCount = document.getElementById("memoryCount");
+  const stealthStatus = document.getElementById("stealthStatus");
   const resultTitle = document.getElementById("resultTitle");
   const resultMessage = document.getElementById("resultMessage");
   const resultEyebrow = document.getElementById("resultEyebrow");
@@ -34,7 +34,6 @@
   const HEALTH_DRAIN_DISTANCE = 150;
   const HEALTH_DRAIN_RATE = 18;
   const HEALTH_RECOVERY_RATE = 8;
-  const MEMORY_SCORE = 100;
   const COLS = 24;
   const ROWS = 16;
   const WIDTH = COLS * TILE;
@@ -43,44 +42,9 @@
     Array.from({ length: COLS }, (_, x) => x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1 ? 1 : 0)
   );
 
-  function addWall(x, y) {
-    if (x > 0 && x < COLS - 1 && y > 0 && y < ROWS - 1) map[y][x] = 1;
-  }
-  function vertical(x, from, to, openings = []) {
-    for (let y = from; y <= to; y++) if (!openings.includes(y)) addWall(x, y);
-  }
-  function horizontal(y, from, to, openings = []) {
-    for (let x = from; x <= to; x++) if (!openings.includes(x)) addWall(x, y);
-  }
-
-  vertical(7, 1, 14, [6, 10]);
-  vertical(15, 1, 14, [4, 8, 11]);
-  vertical(11, 1, 3);
-  vertical(11, 6, 8, [7]);
-  vertical(20, 2, 7, [5]);
-  vertical(20, 10, 14, [12]);
-  horizontal(5, 2, 5, [3]);
-  horizontal(5, 9, 13, [11]);
-  horizontal(9, 2, 6, [4]);
-  horizontal(9, 9, 13, [12]);
-  horizontal(9, 17, 22, [19]);
-  horizontal(12, 2, 5, [4]);
-  horizontal(12, 9, 13, [11]);
-  horizontal(12, 17, 22, [19, 21]);
-
   const furniture = [
-    { type: "bed", x: 3, y: 2, w: 2, h: 2 },
-    { type: "dresser", x: 5, y: 2, w: 1, h: 1 },
-    { type: "sofa", x: 2, y: 7, w: 2, h: 1 },
-    { type: "chair", x: 5, y: 7, w: 1, h: 1 },
-    { type: "cabinet", x: 9, y: 2, w: 1, h: 1 },
-    { type: "desk", x: 12, y: 3, w: 2, h: 1 },
-    { type: "cabinet", x: 17, y: 2, w: 1, h: 1 },
-    { type: "bed", x: 17, y: 6, w: 2, h: 2 },
-    { type: "table", x: 9, y: 10, w: 2, h: 1 },
-    { type: "sofa", x: 2, y: 13, w: 2, h: 1 },
-    { type: "dresser", x: 17, y: 10, w: 1, h: 1 },
-    { type: "chair", x: 18, y: 13, w: 1, h: 1 }
+    { type: "sofa", x: 5, y: 7, w: 2, h: 1 },
+    { type: "table", x: 16, y: 9, w: 2, h: 1 }
   ];
   const furnitureTiles = new Set();
   furniture.forEach((item) => {
@@ -89,29 +53,11 @@
     }
   });
 
-  const doors = [
-    { x: 7, y: 6, side: "vertical" }, { x: 7, y: 10, side: "vertical" },
-    { x: 15, y: 4, side: "vertical" }, { x: 15, y: 8, side: "vertical" },
-    { x: 15, y: 11, side: "vertical" }, { x: 11, y: 7, side: "vertical" },
-    { x: 20, y: 5, side: "vertical" }, { x: 20, y: 12, side: "vertical" },
-    { x: 3, y: 5, side: "horizontal" }, { x: 11, y: 5, side: "horizontal" },
-    { x: 4, y: 9, side: "horizontal" }, { x: 12, y: 9, side: "horizontal" },
-    { x: 19, y: 9, side: "horizontal" }, { x: 4, y: 12, side: "horizontal" },
-    { x: 11, y: 12, side: "horizontal" }, { x: 19, y: 12, side: "horizontal" },
-    { x: 21, y: 12, side: "horizontal" }
-  ];
-
-  const memorySpots = [{ x: 4, y: 13 }, { x: 12, y: 2 }, { x: 22, y: 8 }];
-  const exitSpot = { x: 22, y: 13 };
-  const patrolSpots = [
-    { x: 21, y: 2 }, { x: 18, y: 4 }, { x: 22, y: 8 }, { x: 22, y: 13 },
-    { x: 17, y: 14 }, { x: 12, y: 14 }, { x: 3, y: 14 }, { x: 2, y: 8 },
-    { x: 4, y: 4 }, { x: 9, y: 1 }
-  ];
+  const exitSpot = { x: 21, y: 2 };
+  const patrolSpots = [{ x: 20, y: 4 }];
   const heldKeys = new Set();
   let player;
   let ghost;
-  let memories;
   let running = false;
   let ended = false;
   let lastTime = 0;
@@ -128,7 +74,7 @@
   }
 
   function resetGame() {
-    player = { x: 2.5 * TILE, y: 2.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0, health: 100 };
+    player = { x: 2.5 * TILE, y: 13.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0, health: 100 };
     ghost = {
       ...centerOf(patrolSpots[0]),
       radius: 12,
@@ -138,7 +84,6 @@
       patrolIndex: 0,
       heardPosition: null
     };
-    memories = memorySpots.map((spot) => ({ ...centerOf(spot), collected: false, phase: Math.random() * Math.PI * 2 }));
     score = 0;
     elapsedTime = 0;
     displayedSeconds = -1;
@@ -149,8 +94,8 @@
     noiseMeter.setAttribute("aria-valuenow", "0");
     noiseMeter.dataset.level = "still";
     noiseLabel.textContent = "STILL";
-    memoryCount.textContent = "0";
-    objectiveText.textContent = "Find the memories";
+    objectiveText.textContent = "Reach the exit without being heard";
+    stealthStatus.textContent = "UNDETECTED";
     statusText.textContent = "THE ROOM IS LISTENING";
     resultScreen.hidden = true;
     startScreen.hidden = true;
@@ -296,6 +241,12 @@
     noiseMeter.dataset.level = noiseLevel;
     noiseLabel.textContent = noiseLevel === "loud" ? "LOUD" : noiseLevel === "quiet" ? "QUIET" : "STILL";
 
+    if (playerHeard) {
+      statusText.textContent = "IT HEARD YOU";
+      finish(false, true);
+      return;
+    }
+
     if (ghost.mode === "chase" && !playerHeard && ghost.heardPosition
       && Math.hypot(ghost.x - ghost.heardPosition.x, ghost.y - ghost.heardPosition.y) < 16) {
       ghost.mode = "patrol";
@@ -343,26 +294,17 @@
       return;
     }
 
-    memories.forEach((memory) => {
-      if (!memory.collected && Math.hypot(player.x - memory.x, player.y - memory.y) < 23) {
-        memory.collected = true;
-        score += MEMORY_SCORE;
-        scoreValue.textContent = String(score).padStart(4, "0");
-        const count = memories.filter((item) => item.collected).length;
-        memoryCount.textContent = String(count);
-        objectiveText.textContent = count === memories.length ? "Reach the marked door" : "Find the memories";
-        statusText.textContent = count === memories.length ? "THE EXIT IS OPEN" : "A MEMORY RETURNS";
-        playTone(420 + count * 100, .15, .12);
-      }
-    });
-
-    if (playerHeard) statusText.textContent = "IT HEARD YOU";
-    else if (threatDistance < 150) statusText.textContent = "IT IS NEAR";
+    if (threatDistance < 150) statusText.textContent = "IT IS NEAR";
     else if (player.noiseLevel >= LOUD_NOISE_THRESHOLD) statusText.textContent = "YOUR FOOTSTEPS CARRY";
     else if (player.noiseLevel > 0) statusText.textContent = "MOVING QUIETLY";
-    else statusText.textContent = memories.every((item) => item.collected) ? "THE EXIT IS OPEN" : "THE ROOM IS LISTENING";
+    else statusText.textContent = "THE ROOM IS LISTENING";
     const exit = centerOf(exitSpot);
-    if (memories.every((item) => item.collected) && Math.hypot(player.x - exit.x, player.y - exit.y) < 24) finish(true);
+    if (Math.hypot(player.x - exit.x, player.y - exit.y) < 26) {
+      score = 1000;
+      scoreValue.textContent = String(score);
+      finish(true);
+      return;
+    }
     if (soundOn && threatDistance < 220 && now - lastScare > 1800) {
       playTone(75, .24, .035);
       lastScare = now;
@@ -409,11 +351,9 @@
       }
     }
 
-    doors.forEach(drawDoorway);
     furniture.forEach(drawFurniture);
 
     const exit = centerOf(exitSpot);
-    const unlocked = memories.every((item) => item.collected);
     ctx.fillStyle = "#171817";
     ctx.fillRect(exit.x - 13, exit.y - 18, 26, 36);
     ctx.fillStyle = "#565047";
@@ -421,43 +361,12 @@
     ctx.fillRect(exit.x - 11, exit.y + 14, 22, 3);
     ctx.fillRect(exit.x - 11, exit.y - 14, 3, 28);
     ctx.fillRect(exit.x + 8, exit.y - 14, 3, 28);
-    ctx.fillStyle = unlocked ? "#74463c" : "#353536";
+    ctx.fillStyle = "#74463c";
     ctx.fillRect(exit.x - 7, exit.y - 12, 15, 25);
-    ctx.fillStyle = unlocked ? "#d19b63" : "#77705f";
+    ctx.fillStyle = "#d19b63";
     ctx.fillRect(exit.x + 3, exit.y, 2, 3);
-    ctx.fillStyle = unlocked ? "rgba(164,76,51,.18)" : "rgba(0,0,0,.16)";
+    ctx.fillStyle = "rgba(164,76,51,.18)";
     ctx.fillRect(exit.x - 5, exit.y - 9, 11, 18);
-  }
-
-  function drawDoorway(door) {
-    const px = door.x * TILE;
-    const py = door.y * TILE;
-    ctx.fillStyle = "#514a3e";
-    if (door.side === "vertical") {
-      ctx.fillRect(px + 2, py + 3, 3, TILE - 6);
-      ctx.fillRect(px + TILE - 5, py + 3, 3, TILE - 6);
-      ctx.fillStyle = "#928167";
-      ctx.fillRect(px + 5, py + 4, 2, 5);
-      ctx.fillRect(px + 5, py + TILE - 9, 2, 5);
-      ctx.fillStyle = "#674c3c";
-      ctx.fillRect(px + 8, py + 6, 3, 18);
-      ctx.fillStyle = "#a27b56";
-      ctx.fillRect(px + 10, py + 8, 2, 2);
-      ctx.fillStyle = "#121414";
-      ctx.fillRect(px + 13, py + 10, 2, 20);
-    } else {
-      ctx.fillRect(px + 3, py + 2, TILE - 6, 3);
-      ctx.fillRect(px + 3, py + TILE - 5, TILE - 6, 3);
-      ctx.fillStyle = "#928167";
-      ctx.fillRect(px + 4, py + 5, 5, 2);
-      ctx.fillRect(px + TILE - 9, py + 5, 5, 2);
-      ctx.fillStyle = "#674c3c";
-      ctx.fillRect(px + 6, py + 8, 18, 3);
-      ctx.fillStyle = "#a27b56";
-      ctx.fillRect(px + 8, py + 10, 2, 2);
-      ctx.fillStyle = "#121414";
-      ctx.fillRect(px + 10, py + 13, 20, 2);
-    }
   }
 
   function drawFurniture(item) {
@@ -539,23 +448,6 @@
     }
   }
 
-  function drawMemory(memory, now) {
-    if (memory.collected) return;
-    const bob = Math.sin(now / 360 + memory.phase) * 3;
-    ctx.save();
-    ctx.translate(memory.x, memory.y + bob);
-    ctx.rotate(Math.PI / 4);
-    ctx.shadowColor = "#c89d7d";
-    ctx.shadowBlur = 9;
-    ctx.fillStyle = "#754b3c";
-    ctx.fillRect(-8, -8, 16, 16);
-    ctx.fillStyle = "#d1a46e";
-    ctx.fillRect(-5, -6, 10, 12);
-    ctx.fillStyle = "#f0d7a1";
-    ctx.fillRect(-2, -3, 4, 6);
-    ctx.restore();
-  }
-
   function drawCharacter(entity, isGhost) {
     ctx.save();
     ctx.translate(entity.x, entity.y);
@@ -606,10 +498,9 @@
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
   }
 
-  function render(now) {
+  function render() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawFloor();
-    memories.forEach((memory) => drawMemory(memory, now));
     drawCharacter(ghost, true);
     drawCharacter(player, false);
     drawDarkness();
@@ -620,22 +511,24 @@
     const dt = Math.min((now - lastTime) / 1000, .04);
     lastTime = now;
     update(dt, now);
-    render(now);
+    render();
     if (running && !ended) requestAnimationFrame(loop);
   }
 
-  function finish(won) {
+  function finish(won, detected = false) {
     if (ended) return;
     ended = true;
     running = false;
     hud.hidden = true;
     resultScreen.hidden = false;
-    statusText.textContent = won ? "SOMEWHERE, A DOOR CLOSES" : "THE ROOM WENT QUIET";
-    resultEyebrow.textContent = won ? "YOU FOUND YOUR WAY OUT" : "IT FOUND YOU";
-    resultTitle.textContent = won ? "You made it out." : "You were not alone.";
+    statusText.textContent = won ? "SOMEWHERE, A DOOR CLOSES" : detected ? "THE ROOM HEARD YOU" : "THE ROOM WENT QUIET";
+    resultEyebrow.textContent = won ? "LEVEL 1 COMPLETE" : detected ? "YOU WERE HEARD" : "IT FOUND YOU";
+    resultTitle.textContent = won ? "The First Silence." : detected ? "The silence is broken." : "You were not alone.";
     resultMessage.textContent = won
-      ? "The memories are yours again. The room will keep the rest."
-      : "The dark closes in. Maybe next time, keep moving.";
+      ? `You reached the exit without waking what waits. Final score: ${score}.`
+      : detected
+        ? "A loud footstep gave you away. Walk quietly to stay undetected."
+        : "The dark closes in. Maybe next time, keep moving.";
     playTone(won ? 330 : 62, won ? .45 : .8, .08);
   }
 
@@ -679,9 +572,8 @@
   restartButton.addEventListener("click", resetGame);
   soundButton.addEventListener("click", startAudio);
 
-  player = { x: 2.5 * TILE, y: 2.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0 };
-  ghost = { ...centerOf({ x: 21, y: 2 }), radius: 12 };
-  memories = memorySpots.map((spot) => ({ ...centerOf(spot), collected: false, phase: 0 }));
+  player = { x: 2.5 * TILE, y: 13.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0 };
+  ghost = { ...centerOf(patrolSpots[0]), radius: 12 };
   drawFloor();
   render(performance.now());
 })();
