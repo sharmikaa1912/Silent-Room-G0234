@@ -8,6 +8,7 @@ can alert the listener when it is nearby.
 
 Move with **W**, **A**, **S**, **D** or the arrow keys. Hold **Shift** to run.
 Toggle the flashlight with **F** or the on-screen light button.
+Press **P** or **Esc** to pause/resume, and **R** to restart the current level.
 Horror ambience and gameplay sounds start when a level begins. Use **SOUND** to
 mute or unmute, and **VOL** to adjust the volume. Effects include footsteps,
 monster growls, noise warnings, and exit-door sounds.

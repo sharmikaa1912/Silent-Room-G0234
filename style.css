@@ -153,6 +153,17 @@ canvas {
 }
 .objective { display: grid; gap: 4px; font-size: 12px; }
 .stealth-status { display: grid; justify-items: end; gap: 4px; color: #b6b99b; font: 10px "DM Mono", monospace; letter-spacing: .1em; }
+.pause-button {
+  padding: 7px 10px;
+  border: 1px solid rgba(166, 145, 127, .42);
+  color: #d3c7b9;
+  background: rgba(8, 9, 10, .72);
+  font: 9px "DM Mono", monospace;
+  letter-spacing: .12em;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pause-button:hover { color: #f0ece4; border-color: #a77c69; }
 
 .screen {
   position: absolute;
@@ -169,6 +180,45 @@ canvas {
 .screen[hidden], .hud[hidden] { display: none; }
 .screen-content { transform: translateY(-4px); }
 .screen .eyebrow { margin: 0 0 16px; }
+.menu-panel { width: min(560px, 100%); max-height: 100%; overflow-y: auto; }
+.menu-panel[hidden] { display: none; }
+.menu-panel h1 { font-size: clamp(58px, 8vw, 82px); }
+.menu-panel h2 { font-size: clamp(38px, 6vw, 54px); }
+.menu-panel .intro { max-width: 440px; margin: 14px auto 20px; }
+.menu-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  width: min(360px, 100%);
+  margin: 0 auto;
+}
+.menu-actions .primary-button, .menu-button { min-width: 0; width: 100%; }
+.menu-button {
+  padding: 12px 16px;
+  border: 1px solid rgba(166, 145, 127, .42);
+  color: #ddd4c9;
+  background: rgba(17, 18, 20, .84);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .2s, border-color .2s, transform .2s;
+}
+.menu-button:hover { border-color: #a77c69; background: rgba(67, 48, 42, .88); transform: translateY(-1px); }
+.menu-panel .intro + .intro { margin-top: -8px; }
+.settings-controls { display: grid; gap: 10px; width: min(340px, 100%); margin: 0 auto 16px; }
+.settings-volume {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  color: #c4b8aa;
+  font: 9px "DM Mono", monospace;
+  letter-spacing: .12em;
+  text-align: left;
+}
+.settings-volume input { width: 130px; accent-color: #a77c69; }
+.pause-screen { z-index: 3; background: rgba(5, 6, 8, .88); }
+.pause-actions { display: grid; gap: 9px; width: min(280px, 100%); margin: 22px auto 0; }
+.pause-actions .primary-button, .pause-actions .menu-button { width: 100%; }
 
 h1, h2 {
   margin: 0;
@@ -198,7 +248,7 @@ h2 { font-size: clamp(42px, 6vw, 68px); line-height: 1.05; }
 }
 .primary-button span { margin-left: 20px; font-size: 16px; }
 .primary-button:hover { background: #a77c69; transform: translateY(-1px); }
-.primary-button:focus-visible, .sound-button:focus-visible { outline: 2px solid #d5b19c; outline-offset: 4px; }
+.primary-button:focus-visible, .sound-button:focus-visible, .menu-button:focus-visible, .pause-button:focus-visible { outline: 2px solid #d5b19c; outline-offset: 4px; }
 
 .controls-hint {
   margin: 23px 0 0;
@@ -228,6 +278,7 @@ kbd {
 .result-screen .intro { max-width: 360px; margin-inline: auto; }
 .result-screen .primary-button { display: block; margin: 8px auto 0; }
 .result-screen .primary-button[hidden] { display: none; }
+.result-menu-button { display: block; max-width: 185px; margin: 8px auto 0; }
 .bottom-bar { height: 48px; font-size: 9px; }
 .footer-right { color: #68676b; }
 .footer-right span { padding: 0 5px; color: #a77c69; }
@@ -254,6 +305,18 @@ kbd {
   .game-frame { min-height: 0; aspect-ratio: 3 / 2; }
   .screen { padding: 18px; }
   .intro { font-size: 11px; }
+  .menu-panel { max-height: calc(100% - 2px); padding: 2px; }
+  .menu-panel h1 { font-size: clamp(42px, 12vw, 54px); }
+  .menu-panel h2 { font-size: 36px; }
+  .menu-panel .eyebrow { margin-bottom: 8px; }
+  .menu-panel .intro { margin: 8px auto 12px; font-size: 11px; line-height: 1.45; }
+  .menu-panel .intro + .intro { margin-top: -3px; }
+  .menu-actions { gap: 6px; width: min(300px, 100%); }
+  .menu-actions .primary-button, .menu-actions .menu-button { min-height: 35px; padding: 8px 10px; }
+  .settings-controls { gap: 7px; }
+  .settings-volume input { width: 110px; }
+  .pause-actions { gap: 7px; margin-top: 14px; }
+  .pause-actions .primary-button, .pause-actions .menu-button { min-height: 38px; padding: 9px 12px; }
   .hud { inset: 8px 8px auto; gap: 5px; }
   .hud-dashboard { grid-template-columns: .7fr .7fr 1fr 1fr; gap: 6px; padding: 7px; }
   .hud-label { font-size: 7px; letter-spacing: .1em; }

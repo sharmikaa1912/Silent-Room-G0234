@@ -4,10 +4,26 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
   const startScreen = document.getElementById("startScreen");
+  const menuPanels = Array.from(document.querySelectorAll(".menu-panel"));
   const resultScreen = document.getElementById("resultScreen");
+  const pauseScreen = document.getElementById("pauseScreen");
   const hud = document.getElementById("hud");
   const startButton = document.getElementById("startButton");
+  const instructionsButton = document.getElementById("instructionsButton");
+  const settingsButton = document.getElementById("settingsButton");
+  const exitButton = document.getElementById("exitButton");
+  const instructionsBackButton = document.getElementById("instructionsBackButton");
+  const settingsBackButton = document.getElementById("settingsBackButton");
+  const exitBackButton = document.getElementById("exitBackButton");
+  const settingsSoundButton = document.getElementById("settingsSoundButton");
+  const settingsVolumeSlider = document.getElementById("settingsVolumeSlider");
+  const settingsFlashlightButton = document.getElementById("settingsFlashlightButton");
   const restartButton = document.getElementById("restartButton");
+  const mainMenuButton = document.getElementById("mainMenuButton");
+  const pauseButton = document.getElementById("pauseButton");
+  const resumeButton = document.getElementById("resumeButton");
+  const pauseRestartButton = document.getElementById("pauseRestartButton");
+  const pauseMenuButton = document.getElementById("pauseMenuButton");
   const flashlightButton = document.getElementById("flashlightButton");
   const soundButton = document.getElementById("soundButton");
   const volumeSlider = document.getElementById("volumeSlider");
@@ -261,8 +277,10 @@
   let ghost;
   let extraEnemies = [];
   let running = false;
+  let paused = false;
   let ended = false;
   let lastTime = 0;
+  let loopGeneration = 0;
   let pathTimer = 0;
   let audioContext = null;
   let masterGain = null;
@@ -302,6 +320,8 @@
   }
 
   function startLevel(level, preserveScore = false) {
+    paused = false;
+    pauseScreen.hidden = true;
     currentLevel = level;
     if (!preserveScore) score = (level - 1) * 1000;
     player = {
@@ -391,14 +411,61 @@
     resultScreen.hidden = true;
     startScreen.hidden = true;
     hud.hidden = false;
-    running = true;
     ended = false;
-    lastTime = performance.now();
     pathTimer = 0;
     footstepTimer = 0;
     lastMonsterSound = 0;
     if (soundOn) ensureAudio();
-    requestAnimationFrame(loop);
+    startGameLoop();
+    pauseButton.focus();
+  }
+
+  function showMenuPanel(panelId) {
+    menuPanels.forEach((panel) => {
+      panel.hidden = panel.id !== panelId;
+    });
+    const activePanel = menuPanels.find((panel) => panel.id === panelId);
+    if (activePanel) activePanel.querySelector("button").focus();
+  }
+
+  function returnToMainMenu() {
+    running = false;
+    paused = false;
+    ended = false;
+    loopGeneration++;
+    heldKeys.clear();
+    hud.hidden = true;
+    pauseScreen.hidden = true;
+    resultScreen.hidden = true;
+    startScreen.hidden = false;
+    statusText.textContent = "THE ROOM IS LISTENING";
+    showMenuPanel("menuHome");
+    render();
+  }
+
+  function startGameLoop() {
+    running = true;
+    lastTime = performance.now();
+    const generation = ++loopGeneration;
+    requestAnimationFrame((now) => loop(now, generation));
+  }
+
+  function pauseGame() {
+    if (!running || ended) return;
+    running = false;
+    paused = true;
+    loopGeneration++;
+    pauseScreen.hidden = false;
+    statusText.textContent = "GAME PAUSED";
+    resumeButton.focus();
+  }
+
+  function resumeGame() {
+    if (!paused || ended) return;
+    paused = false;
+    pauseScreen.hidden = true;
+    startGameLoop();
+    pauseButton.focus();
   }
 
   function updateTimer() {
@@ -1148,19 +1215,24 @@
     drawDarkness(now);
   }
 
-  function loop(now) {
-    if (!running || ended) return;
+  function loop(now, generation) {
+    if (!running || paused || ended || generation !== loopGeneration) return;
     const dt = Math.min((now - lastTime) / 1000, .04);
     lastTime = now;
     update(dt, now);
     render(now);
-    if (running && !ended) requestAnimationFrame(loop);
+    if (running && !paused && !ended && generation === loopGeneration) {
+      requestAnimationFrame((nextNow) => loop(nextNow, generation));
+    }
   }
 
   function finish(won, detected = false, timedOut = false) {
     if (ended) return;
     ended = true;
     running = false;
+    paused = false;
+    loopGeneration++;
+    pauseScreen.hidden = true;
     hud.hidden = true;
     resultScreen.hidden = false;
     nextLevelButton.hidden = !won || currentLevel >= 5;
@@ -1365,8 +1437,11 @@
 
   function startAudio() {
     soundOn = !soundOn;
-    soundButton.textContent = `SOUND: ${soundOn ? "ON" : "OFF"}`;
-    soundButton.setAttribute("aria-pressed", String(soundOn));
+    const label = `SOUND: ${soundOn ? "ON" : "OFF"}`;
+    [soundButton, settingsSoundButton].forEach((button) => {
+      button.textContent = label;
+      button.setAttribute("aria-pressed", String(soundOn));
+    });
     if (soundOn) {
       ensureAudio();
       playTone(220, .12, .04);
@@ -1375,15 +1450,20 @@
     }
   }
 
-  function changeVolume() {
-    volumeLevel = Number(volumeSlider.value) / 100;
+  function changeVolume(event) {
+    const value = event.currentTarget.value;
+    volumeSlider.value = value;
+    settingsVolumeSlider.value = value;
+    volumeLevel = Number(value) / 100;
     applyMasterVolume();
   }
 
   function toggleFlashlight() {
     flashlightOn = !flashlightOn;
     flashlightButton.textContent = `LIGHT: ${flashlightOn ? "ON" : "OFF"}`;
+    settingsFlashlightButton.textContent = `FLASHLIGHT: ${flashlightOn ? "ON" : "OFF"}`;
     flashlightButton.setAttribute("aria-pressed", String(flashlightOn));
+    settingsFlashlightButton.setAttribute("aria-pressed", String(flashlightOn));
     render();
   }
 
@@ -1393,7 +1473,17 @@
       toggleFlashlight();
       return;
     }
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+    if ((key === "p" || key === "Escape") && !event.repeat) {
+      if (running) pauseGame();
+      else if (paused) resumeGame();
+      return;
+    }
+    if (key === "r" && !event.repeat && (running || paused || ended)) {
+      startLevel(currentLevel);
+      return;
+    }
+    if (paused) return;
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " ", "Escape"].includes(event.key)) event.preventDefault();
     heldKeys.add(key);
   });
   window.addEventListener("keyup", (event) => {
@@ -1402,11 +1492,25 @@
   });
   window.addEventListener("blur", () => heldKeys.clear());
   startButton.addEventListener("click", () => startLevel(1));
+  instructionsButton.addEventListener("click", () => showMenuPanel("instructionsPanel"));
+  settingsButton.addEventListener("click", () => showMenuPanel("settingsPanel"));
+  exitButton.addEventListener("click", () => showMenuPanel("exitPanel"));
+  instructionsBackButton.addEventListener("click", () => showMenuPanel("menuHome"));
+  settingsBackButton.addEventListener("click", () => showMenuPanel("menuHome"));
+  exitBackButton.addEventListener("click", () => showMenuPanel("menuHome"));
   restartButton.addEventListener("click", () => startLevel(currentLevel));
+  mainMenuButton.addEventListener("click", returnToMainMenu);
   nextLevelButton.addEventListener("click", () => startLevel(currentLevel + 1, true));
+  pauseButton.addEventListener("click", pauseGame);
+  resumeButton.addEventListener("click", resumeGame);
+  pauseRestartButton.addEventListener("click", () => startLevel(currentLevel));
+  pauseMenuButton.addEventListener("click", returnToMainMenu);
   flashlightButton.addEventListener("click", toggleFlashlight);
+  settingsFlashlightButton.addEventListener("click", toggleFlashlight);
   soundButton.addEventListener("click", startAudio);
+  settingsSoundButton.addEventListener("click", startAudio);
   volumeSlider.addEventListener("input", changeVolume);
+  settingsVolumeSlider.addEventListener("input", changeVolume);
 
   player = { x: 2.5 * TILE, y: 13.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0 };
   ghost = { ...centerOf(patrolSpots[0]), radius: 12 };
