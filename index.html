@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#090a0d">
+    <meta name="description" content="Enter the Silent Room, evade what listens, and survive five escalating horror levels.">
     <title>Silent Room</title>
     <link rel="stylesheet" href="style.css">
   </head>
@@ -134,14 +135,22 @@
           </div>
         </div>
 
-        <div class="screen result-screen" id="resultScreen" hidden>
-          <div class="screen-content">
+        <div class="screen result-screen" id="resultScreen" role="dialog" aria-modal="true" aria-labelledby="resultTitle" data-outcome="game-over" hidden>
+          <div class="result-card">
+            <div class="result-emblem" id="resultEmblem" aria-hidden="true">×</div>
             <p class="eyebrow" id="resultEyebrow">THE ROOM IS QUIET</p>
             <h2 id="resultTitle">You made it out.</h2>
             <p class="intro" id="resultMessage">Some doors are better left unopened.</p>
-            <button class="primary-button" id="nextLevelButton" type="button" hidden>Continue to Level 2 <span aria-hidden="true">→</span></button>
-            <button class="primary-button" id="restartButton" type="button">Play again <span aria-hidden="true">↻</span></button>
-            <button class="menu-button result-menu-button" id="mainMenuButton" type="button">Main menu</button>
+            <div class="result-score">
+              <span class="result-score-label">FINAL SCORE</span>
+              <strong id="resultScore">0000</strong>
+              <span class="result-score-caption" id="resultScoreCaption">YOUR RUN ENDED</span>
+            </div>
+            <div class="result-actions">
+              <button class="primary-button" id="nextLevelButton" type="button" hidden>Continue to Level 2 <span aria-hidden="true">→</span></button>
+              <button class="primary-button" id="restartButton" type="button">Retry Level 1 <span aria-hidden="true">↻</span></button>
+              <button class="menu-button result-menu-button" id="mainMenuButton" type="button">Main menu</button>
+            </div>
           </div>
         </div>
       </section>

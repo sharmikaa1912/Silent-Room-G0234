@@ -49,6 +49,9 @@
   const resultTitle = document.getElementById("resultTitle");
   const resultMessage = document.getElementById("resultMessage");
   const resultEyebrow = document.getElementById("resultEyebrow");
+  const resultEmblem = document.getElementById("resultEmblem");
+  const resultScore = document.getElementById("resultScore");
+  const resultScoreCaption = document.getElementById("resultScoreCaption");
   const nextLevelButton = document.getElementById("nextLevelButton");
 
   const TILE = 40;
@@ -364,6 +367,7 @@
   let elapsedTime = 0;
   let displayedSeconds = -1;
   let currentLevel = 1;
+  let replayTargetLevel = 1;
   let remainingTime = LEVEL_TWO_TIME_LIMIT;
   let shiftingTime = 0;
   let levelFourShiftingTime = 0;
@@ -1295,7 +1299,7 @@
 
   function loop(now, generation) {
     if (!running || paused || ended || generation !== loopGeneration) return;
-    const dt = Math.min((now - lastTime) / 1000, .04);
+    const dt = Math.max(0, Math.min((now - lastTime) / 1000, .04));
     lastTime = now;
     update(dt, now);
     render(now);
@@ -1314,13 +1318,22 @@
     pauseScreen.hidden = true;
     hud.hidden = true;
     resultScreen.hidden = false;
+    resultScreen.dataset.outcome = won ? "victory" : "game-over";
+    resultEmblem.textContent = won ? "✓" : "×";
+    resultScore.textContent = String(score).padStart(4, "0");
+    resultScoreCaption.textContent = won
+      ? currentLevel === LEVEL_COUNT ? "ALL LEVELS COMPLETE" : `LEVEL ${currentLevel} CLEARED`
+      : timedOut ? "TIME EXPIRED" : detected ? "DETECTED" : "RUN ENDED";
     if (won) {
       completedLevels.add(currentLevel);
       saveProgress();
     }
     nextLevelButton.hidden = !won || currentLevel >= 5;
     nextLevelButton.textContent = `Continue to Level ${currentLevel + 1}`;
-    restartButton.textContent = currentLevel === 1 ? "Play again" : `Retry Level ${currentLevel}`;
+    replayTargetLevel = won && currentLevel === LEVEL_COUNT ? 1 : currentLevel;
+    restartButton.textContent = won
+      ? currentLevel === LEVEL_COUNT ? "Replay campaign" : `Replay Level ${currentLevel}`
+      : `Retry Level ${currentLevel}`;
     statusText.textContent = won
       ? currentLevel === 5 ? "THE FINAL DOOR OPENS" : "SOMEWHERE, A DOOR CLOSES"
       : timedOut
@@ -1329,14 +1342,14 @@
           ? "THE ROOM HEARD YOU"
           : "THE ROOM WENT QUIET";
     resultEyebrow.textContent = won
-      ? `LEVEL ${currentLevel} COMPLETE`
+      ? currentLevel === LEVEL_COUNT ? "GAME COMPLETE" : `LEVEL ${currentLevel} COMPLETE`
       : timedOut
         ? "THE LAST SECOND PASSED"
         : detected
           ? "YOU WERE HEARD"
           : "IT FOUND YOU";
     resultTitle.textContent = won
-      ? `${LEVEL_NAMES[currentLevel]}.`
+      ? currentLevel === LEVEL_COUNT ? "You made it out." : `${LEVEL_NAMES[currentLevel]}.`
       : timedOut
         ? currentLevel === 5 ? "The last door is still out of reach." : "The room keeps shifting."
         : detected
@@ -1352,6 +1365,12 @@
     if (won && !progressStorageAvailable) {
       resultMessage.textContent += " Progress could not be saved in this browser.";
     }
+    if (won && currentLevel === LEVEL_COUNT) {
+      resultMessage.textContent = `You survived every room and escaped through the final door. Final score: ${score}.`;
+      if (!progressStorageAvailable) resultMessage.textContent += " Progress could not be saved in this browser.";
+    }
+    if (won && currentLevel < LEVEL_COUNT) nextLevelButton.focus();
+    else restartButton.focus();
     if (won) {
       playDoorSound();
       playTone(330, .45, .05);
@@ -1565,7 +1584,7 @@
       return;
     }
     if (key === "r" && !event.repeat && (running || paused || ended)) {
-      startLevel(currentLevel);
+      startLevel(ended ? replayTargetLevel : currentLevel);
       return;
     }
     if (paused) return;
@@ -1591,7 +1610,7 @@
   instructionsBackButton.addEventListener("click", () => showMenuPanel("menuHome"));
   settingsBackButton.addEventListener("click", () => showMenuPanel("menuHome"));
   exitBackButton.addEventListener("click", () => showMenuPanel("menuHome"));
-  restartButton.addEventListener("click", () => startLevel(currentLevel));
+  restartButton.addEventListener("click", () => startLevel(replayTargetLevel));
   mainMenuButton.addEventListener("click", returnToMainMenu);
   nextLevelButton.addEventListener("click", () => startLevel(currentLevel + 1, true));
   pauseButton.addEventListener("click", pauseGame);

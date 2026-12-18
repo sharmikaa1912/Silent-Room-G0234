@@ -45,3 +45,10 @@ The final escape requires everything learned so far: avoid three moving patrols,
 keep quiet around broken glass, cans, creaking boards, and traps, and find the
 last door before the 65-second countdown expires. Moving walls rearrange every
 seven seconds.
+
+## Publish with GitHub Pages
+
+This is a static game with `index.html` in the repository root; no build step is
+required. In the repository's **Settings → Pages**, choose **Deploy from a
+branch**, select `main` and `/(root)`, then save. GitHub Pages will publish the
+game at `https://<owner>.github.io/<repository>/`.
