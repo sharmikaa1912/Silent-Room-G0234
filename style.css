@@ -70,6 +70,7 @@ button { font: inherit; }
   cursor: pointer;
 }
 .sound-button:hover { color: #eeeae2; }
+#flashlightButton[aria-pressed="true"] { color: #d3b88e; }
 
 .game-frame {
   position: relative;

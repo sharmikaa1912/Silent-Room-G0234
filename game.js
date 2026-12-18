@@ -8,6 +8,7 @@
   const hud = document.getElementById("hud");
   const startButton = document.getElementById("startButton");
   const restartButton = document.getElementById("restartButton");
+  const flashlightButton = document.getElementById("flashlightButton");
   const soundButton = document.getElementById("soundButton");
   const statusText = document.getElementById("statusText");
   const scoreValue = document.getElementById("scoreValue");
@@ -256,6 +257,7 @@
   let lastTime = 0;
   let pathTimer = 0;
   let audioContext = null;
+  let flashlightOn = true;
   let soundOn = false;
   let lastScare = 0;
   let score = 0;
@@ -1031,17 +1033,32 @@
   }
 
   function drawDarkness() {
-    const lightFalloff = ctx.createRadialGradient(player.x, player.y, 70, player.x, player.y, 700);
-    lightFalloff.addColorStop(0, "rgba(3,4,7,.08)");
-    lightFalloff.addColorStop(.45, "rgba(3,4,7,.32)");
-    lightFalloff.addColorStop(.8, "rgba(3,4,7,.52)");
-    lightFalloff.addColorStop(1, "rgba(3,4,7,.68)");
-    ctx.fillStyle = lightFalloff;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    if (flashlightOn) {
+      const darkness = ctx.createRadialGradient(player.x, player.y, 18, player.x, player.y, 250);
+      darkness.addColorStop(0, "rgba(2,3,7,.08)");
+      darkness.addColorStop(.28, "rgba(2,3,7,.2)");
+      darkness.addColorStop(.62, "rgba(2,3,7,.68)");
+      darkness.addColorStop(1, "rgba(2,3,7,.97)");
+      ctx.fillStyle = darkness;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const warmLight = ctx.createRadialGradient(player.x, player.y, 4, player.x, player.y, 210);
+      warmLight.addColorStop(0, "rgba(255,220,165,.16)");
+      warmLight.addColorStop(.58, "rgba(226,177,119,.07)");
+      warmLight.addColorStop(1, "rgba(226,177,119,0)");
+      ctx.fillStyle = warmLight;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "rgba(2,3,7,.94)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
 
     const vignette = ctx.createRadialGradient(player.x, player.y, 200, player.x, player.y, 800);
     vignette.addColorStop(0, "rgba(0,0,0,0)");
-    vignette.addColorStop(1, "rgba(0,0,0,.18)");
+    vignette.addColorStop(1, "rgba(0,0,0,.3)");
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
   }
@@ -1129,8 +1146,19 @@
     }
   }
 
+  function toggleFlashlight() {
+    flashlightOn = !flashlightOn;
+    flashlightButton.textContent = `LIGHT: ${flashlightOn ? "ON" : "OFF"}`;
+    flashlightButton.setAttribute("aria-pressed", String(flashlightOn));
+    render();
+  }
+
   window.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (key === "f" && !event.repeat) {
+      toggleFlashlight();
+      return;
+    }
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
     heldKeys.add(key);
   });
@@ -1142,6 +1170,7 @@
   startButton.addEventListener("click", () => startLevel(1));
   restartButton.addEventListener("click", () => startLevel(currentLevel));
   nextLevelButton.addEventListener("click", () => startLevel(currentLevel + 1, true));
+  flashlightButton.addEventListener("click", toggleFlashlight);
   soundButton.addEventListener("click", startAudio);
 
   player = { x: 2.5 * TILE, y: 13.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0 };
