@@ -52,6 +52,13 @@
   const map = Array.from({ length: ROWS }, (_, y) =>
     Array.from({ length: COLS }, (_, x) => x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1 ? 1 : 0)
   );
+  const dustParticles = Array.from({ length: 24 }, (_, index) => ({
+    x: (index * 173 + 29) % WIDTH,
+    y: (index * 97 + 53) % HEIGHT,
+    speed: .7 + (index % 5) * .23,
+    phase: index * 1.37,
+    size: index % 6 === 0 ? 2 : 1
+  }));
 
   const levelOneFurniture = [
     { type: "sofa", x: 5, y: 7, w: 2, h: 1 },
@@ -666,6 +673,7 @@
     }
 
     const movementSpeed = dt > 0 ? Math.hypot(player.x - previousX, player.y - previousY) / dt : 0;
+    player.moving = movementSpeed > 12;
     const wasLoud = player.noiseLevel >= LOUD_NOISE_THRESHOLD;
     player.noiseLevel = Math.max(Math.min(movementSpeed / RUN_SPEED, 1), player.noiseTimer > 0 ? 1 : 0);
     if (movementSpeed > 12) {
@@ -1018,20 +1026,56 @@
     }
   }
 
-  function drawCharacter(entity, isGhost) {
+  function drawAtmosphericDust(now) {
     ctx.save();
-    ctx.translate(entity.x, entity.y);
+    ctx.fillStyle = "#b8aa93";
+    dustParticles.forEach((particle) => {
+      const drift = Math.sin(now * .00035 + particle.phase) * 12;
+      const x = (particle.x + drift + WIDTH) % WIDTH;
+      const verticalDrift = (now * particle.speed * .004) % HEIGHT;
+      const y = (particle.y - verticalDrift + HEIGHT) % HEIGHT;
+      ctx.globalAlpha = .08 + (Math.sin(now * .001 + particle.phase) + 1) * .045;
+      ctx.fillRect(x, y, particle.size, particle.size);
+    });
+    ctx.restore();
+  }
+
+  function drawCharacter(entity, isGhost, now) {
+    const phase = now * .012 + entity.x * .025 + entity.y * .011;
+    const stride = entity.moving ? Math.sin(phase) * 1.5 : 0;
+    const bob = isGhost
+      ? Math.sin(now * .0026 + entity.x * .01) * 2.4
+      : entity.moving
+        ? Math.abs(Math.sin(phase * 2)) * .9
+        : Math.sin(now * .0015) * .18;
+
+    ctx.save();
+    ctx.globalAlpha = isGhost ? .36 : .48;
+    ctx.fillStyle = "#030405";
+    ctx.beginPath();
+    ctx.ellipse(entity.x, entity.y + 10, isGhost ? 15 : 11, isGhost ? 4 : 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(entity.x, entity.y - bob);
     if (isGhost) {
-      ctx.shadowColor = "#9c3030";
-      ctx.shadowBlur = 12;
+      ctx.rotate(Math.sin(phase * .32) * .045);
+      ctx.scale(1, 1 + Math.sin(phase * .6) * .035);
+      ctx.shadowColor = "#a93235";
+      ctx.shadowBlur = 10 + (Math.sin(phase) + 1) * 3;
       ctx.fillStyle = "#4d2928";
       ctx.fillRect(-9, -10, 18, 20);
       ctx.fillRect(-12, -5, 24, 10);
       ctx.fillStyle = "#7e3936";
       ctx.fillRect(-7, -8, 14, 14);
-      ctx.fillStyle = "#d4ba91";
+      ctx.globalAlpha = .76 + (Math.sin(now * .004 + entity.x) + 1) * .12;
+      ctx.shadowColor = entity.mode === "chase" ? "#ff473e" : "#d59d68";
+      ctx.shadowBlur = entity.mode === "chase" ? 11 : 6;
+      ctx.fillStyle = entity.mode === "chase" ? "#ff554b" : "#e2c99a";
       ctx.fillRect(-5, -4, 3, 3);
       ctx.fillRect(3, -4, 3, 3);
+      ctx.globalAlpha = 1;
       ctx.fillStyle = "#241c1b";
       ctx.fillRect(-2, 2, 4, 5);
     } else {
@@ -1044,18 +1088,30 @@
       ctx.fillStyle = "#a47d59";
       ctx.fillRect(-7, 4, 14, 5);
       ctx.fillStyle = "#292522";
-      ctx.fillRect(-6, 9, 4, 3);
-      ctx.fillRect(2, 9, 4, 3);
+      ctx.fillRect(-6 + stride, 9, 4, 3);
+      ctx.fillRect(2 - stride, 9, 4, 3);
+      ctx.fillStyle = "#a47d59";
+      ctx.fillRect(-10, -1 - stride, 2, 7);
+      ctx.fillRect(8, -1 + stride, 2, 7);
       ctx.fillStyle = "#33302d";
       ctx.fillRect(entity.facing.x * 4 - 1, entity.facing.y * 4 - 1, 2, 2);
     }
     ctx.restore();
   }
 
-  function drawDarkness() {
+  function drawDarkness(now) {
+    const nearestMonster = Math.min(...[ghost, ...extraEnemies]
+      .map((enemy) => Math.hypot(player.x - enemy.x, player.y - enemy.y)));
+    const threat = Math.max(0, 1 - nearestMonster / 240);
+    const flicker = .985
+      + Math.sin(now * .009) * .008
+      + Math.sin(now * .026) * .006
+      - threat * (.018 + (Math.sin(now * .041) + 1) * .0175);
+
     if (flashlightOn) {
-      const darkness = ctx.createRadialGradient(player.x, player.y, 18, player.x, player.y, 250);
-      darkness.addColorStop(0, "rgba(2,3,7,.08)");
+      const lightRadius = 250 * flicker;
+      const darkness = ctx.createRadialGradient(player.x, player.y, 18, player.x, player.y, lightRadius);
+      darkness.addColorStop(0, `rgba(2,3,7,${.065 + (1 - flicker) * .45})`);
       darkness.addColorStop(.28, "rgba(2,3,7,.2)");
       darkness.addColorStop(.62, "rgba(2,3,7,.68)");
       darkness.addColorStop(1, "rgba(2,3,7,.97)");
@@ -1064,8 +1120,8 @@
 
       ctx.save();
       ctx.globalCompositeOperation = "screen";
-      const warmLight = ctx.createRadialGradient(player.x, player.y, 4, player.x, player.y, 210);
-      warmLight.addColorStop(0, "rgba(255,220,165,.16)");
+      const warmLight = ctx.createRadialGradient(player.x, player.y, 4, player.x, player.y, lightRadius * .84);
+      warmLight.addColorStop(0, `rgba(255,220,165,${.16 * flicker})`);
       warmLight.addColorStop(.58, "rgba(226,177,119,.07)");
       warmLight.addColorStop(1, "rgba(226,177,119,0)");
       ctx.fillStyle = warmLight;
@@ -1083,12 +1139,13 @@
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
   }
 
-  function render() {
+  function render(now = performance.now()) {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawFloor();
-    [ghost, ...extraEnemies].forEach((enemy) => drawCharacter(enemy, true));
-    drawCharacter(player, false);
-    drawDarkness();
+    drawAtmosphericDust(now);
+    [ghost, ...extraEnemies].forEach((enemy) => drawCharacter(enemy, true, now));
+    drawCharacter(player, false, now);
+    drawDarkness(now);
   }
 
   function loop(now) {
@@ -1096,7 +1153,7 @@
     const dt = Math.min((now - lastTime) / 1000, .04);
     lastTime = now;
     update(dt, now);
-    render();
+    render(now);
     if (running && !ended) requestAnimationFrame(loop);
   }
 

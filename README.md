@@ -11,6 +11,8 @@ Toggle the flashlight with **F** or the on-screen light button.
 Horror ambience and gameplay sounds start when a level begins. Use **SOUND** to
 mute or unmute, and **VOL** to adjust the volume. Effects include footsteps,
 monster growls, noise warnings, and exit-door sounds.
+Animated shadows, drifting dust, and a flickering flashlight add to the horror
+atmosphere.
 
 ## Level 2: Shifting Shadows
 
