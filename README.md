@@ -21,6 +21,6 @@ reach the far door.
 
 ## Level 4: The Sound Trap
 
-Broken glass, creaking floorboards, loose objects, and traps move between
-layouts. Stepping on them makes noise and draws the monster; traps also damage
-health.
+Cross shifting wooden floors cluttered with broken glass, creaking boards, loose
+cans, and damaging traps. The layout changes every ten seconds. Touching a
+hazard makes noise and draws the monster; traps also damage health.

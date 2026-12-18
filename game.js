@@ -40,7 +40,7 @@
   const HEALTH_RECOVERY_RATE = 8;
   const LEVEL_TWO_TIME_LIMIT = 60;
   const LEVEL_TWO_SHIFT_INTERVAL = 8;
-  const LEVEL_FOUR_SHIFT_INTERVAL = 12;
+  const LEVEL_FOUR_SHIFT_INTERVAL = 10;
   const COLS = 24;
   const ROWS = 16;
   const WIDTH = COLS * TILE;
@@ -105,7 +105,8 @@
       hazards: [
         { type: "glass", x: 5, y: 12 }, { type: "glass", x: 6, y: 12 },
         { type: "cans", x: 11, y: 8 }, { type: "wood", x: 14, y: 8 },
-        { type: "trap", x: 18, y: 8 }, { type: "wood", x: 19, y: 5 }
+        { type: "trap", x: 18, y: 8 }, { type: "wood", x: 19, y: 5 },
+        { type: "glass", x: 3, y: 9 }, { type: "cans", x: 20, y: 12 }
       ]
     },
     {
@@ -121,7 +122,8 @@
       hazards: [
         { type: "glass", x: 9, y: 10 }, { type: "wood", x: 10, y: 10 },
         { type: "cans", x: 15, y: 8 }, { type: "trap", x: 7, y: 4 },
-        { type: "wood", x: 19, y: 12 }
+        { type: "wood", x: 19, y: 12 }, { type: "cans", x: 4, y: 9 },
+        { type: "glass", x: 19, y: 3 }
       ]
     },
     {
@@ -137,7 +139,8 @@
       hazards: [
         { type: "glass", x: 6, y: 8 }, { type: "cans", x: 11, y: 7 },
         { type: "wood", x: 12, y: 9 }, { type: "trap", x: 19, y: 5 },
-        { type: "wood", x: 4, y: 12 }
+        { type: "wood", x: 4, y: 12 }, { type: "glass", x: 4, y: 7 },
+        { type: "cans", x: 19, y: 9 }
       ]
     }
   ];
@@ -300,11 +303,15 @@
       1: "Reach the exit without being heard",
       2: "Avoid noise and reach the exit before time runs out",
       3: "Watch the patrols and reach the far door quietly",
-      4: "Avoid noisy hazards and reach the exit"
+      4: "Cross the shifting floor. Glass, cans, and traps will give you away."
     })[currentLevel];
     canvas.setAttribute("aria-label", `Level ${currentLevel}, ${LEVEL_NAMES[currentLevel]}. Use W, A, S, D or arrow keys to move.`);
     stealthStatus.textContent = "UNDETECTED";
-    statusText.textContent = currentLevel === 2 || currentLevel === 4 ? "THE WALLS ARE SHIFTING" : "THE ROOM IS LISTENING";
+    statusText.textContent = currentLevel === 2
+      ? "THE WALLS ARE SHIFTING"
+      : currentLevel === 4
+        ? "THE FLOOR IS SHIFTING"
+        : "THE ROOM IS LISTENING";
     resultScreen.hidden = true;
     startScreen.hidden = true;
     hud.hidden = false;
@@ -665,6 +672,19 @@
           ctx.fillStyle = "#242523";
           ctx.fillRect(px + ((y % 2) * 19) + 2, py + 19, 1, 16);
           ctx.fillRect(px + ((y % 2) * 19) + 20, py + 7, 1, 12);
+        } else if (currentLevel === 4) {
+          const shade = (x * 7 + y * 11) % 4;
+          ctx.fillStyle = ["#30251e", "#342820", "#2d241e", "#372a21"][shade];
+          ctx.fillRect(px, py, TILE, TILE);
+          ctx.fillStyle = "rgba(12,8,6,.5)";
+          ctx.fillRect(px + 1, py + 1, TILE - 2, 2);
+          ctx.fillRect(px + 1, py + TILE - 3, TILE - 2, 2);
+          ctx.fillStyle = "rgba(138,99,65,.24)";
+          ctx.fillRect(px + 4, py + 10 + (x % 3) * 5, TILE - 9, 1);
+          ctx.fillRect(px + 7, py + 28 - (y % 3) * 4, TILE - 14, 1);
+          ctx.fillStyle = "rgba(15,10,7,.38)";
+          ctx.fillRect(px + ((y % 2) * 19) + 2, py + 2, 2, TILE - 4);
+          ctx.fillRect(px + ((y % 2) * 19) + 20, py + 2, 2, TILE - 4);
         } else {
           const shade = (x * 7 + y * 11) % 5;
           ctx.fillStyle = ["#20201e", "#22211e", "#1e201f", "#22201e", "#1c1e1d"][shade];
