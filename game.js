@@ -5,6 +5,10 @@
   const ctx = canvas.getContext("2d");
   const startScreen = document.getElementById("startScreen");
   const menuPanels = Array.from(document.querySelectorAll(".menu-panel"));
+  const levelButtons = Array.from(document.querySelectorAll(".level-button"));
+  const playLevelLabel = document.getElementById("playLevelLabel");
+  const levelProgress = document.getElementById("levelProgress");
+  const progressStorageNotice = document.getElementById("progressStorageNotice");
   const resultScreen = document.getElementById("resultScreen");
   const pauseScreen = document.getElementById("pauseScreen");
   const hud = document.getElementById("hud");
@@ -61,6 +65,8 @@
   const LEVEL_TWO_SHIFT_INTERVAL = 8;
   const LEVEL_FIVE_SHIFT_INTERVAL = 7;
   const LEVEL_FOUR_SHIFT_INTERVAL = 10;
+  const LEVEL_COUNT = 5;
+  const PROGRESS_STORAGE_KEY = "silentRoomProgress";
   const COLS = 24;
   const ROWS = 16;
   const WIDTH = COLS * TILE;
@@ -264,6 +270,69 @@
     4: "The Sound Trap",
     5: "The Final Silence"
   };
+  let progressStorageAvailable = true;
+  const completedLevels = loadCompletedLevels();
+  let unlockedLevel = calculateUnlockedLevel();
+
+  function loadCompletedLevels() {
+    try {
+      const savedProgress = localStorage.getItem(PROGRESS_STORAGE_KEY);
+      if (!savedProgress) return new Set();
+      let progress;
+      try {
+        progress = JSON.parse(savedProgress);
+      } catch (error) {
+        return new Set();
+      }
+      if (!progress || !Array.isArray(progress.completedLevels)) return new Set();
+      const savedLevels = new Set(progress.completedLevels.filter((level) =>
+        Number.isInteger(level) && level >= 1 && level <= LEVEL_COUNT
+      ));
+      const validCompletions = new Set();
+      for (let level = 1; level <= LEVEL_COUNT && savedLevels.has(level); level++) {
+        validCompletions.add(level);
+      }
+      return validCompletions;
+    } catch (error) {
+      progressStorageAvailable = false;
+      return new Set();
+    }
+  }
+
+  function calculateUnlockedLevel() {
+    let level = 1;
+    while (level < LEVEL_COUNT && completedLevels.has(level)) level++;
+    return level;
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify({
+        completedLevels: Array.from(completedLevels).sort((a, b) => a - b)
+      }));
+      progressStorageAvailable = true;
+    } catch (error) {
+      progressStorageAvailable = false;
+    }
+    updateProgressMenu();
+  }
+
+  function updateProgressMenu() {
+    unlockedLevel = calculateUnlockedLevel();
+    const clearedCount = completedLevels.size;
+    levelProgress.textContent = `COMPLETED: ${clearedCount} / ${LEVEL_COUNT}`;
+    progressStorageNotice.hidden = progressStorageAvailable;
+    levelButtons.forEach((button) => {
+      const level = Number(button.dataset.level);
+      const unlocked = level <= unlockedLevel;
+      button.disabled = !unlocked;
+      button.textContent = `LEVEL ${level}${unlocked ? completedLevels.has(level) ? " · CLEARED" : " · UNLOCKED" : " · LOCKED"}`;
+      button.setAttribute("aria-label", `Level ${level}${unlocked ? completedLevels.has(level) ? ", completed" : ", unlocked" : ", locked"}`);
+    });
+    const nextLevel = Array.from({ length: unlockedLevel }, (_, index) => index + 1)
+      .find((level) => !completedLevels.has(level)) || unlockedLevel;
+    playLevelLabel.textContent = `Play Level ${nextLevel}`;
+  }
   let furniture = levelOneFurniture;
   let furnitureTiles = makeFurnitureTiles(furniture);
   let dynamicWallTiles = new Set();
@@ -320,6 +389,10 @@
   }
 
   function startLevel(level, preserveScore = false) {
+    if (!Number.isInteger(level) || level < 1 || level > unlockedLevel) {
+      statusText.textContent = "COMPLETE THE PREVIOUS LEVEL TO UNLOCK THIS ROOM";
+      return;
+    }
     paused = false;
     pauseScreen.hidden = true;
     currentLevel = level;
@@ -1235,6 +1308,10 @@
     pauseScreen.hidden = true;
     hud.hidden = true;
     resultScreen.hidden = false;
+    if (won) {
+      completedLevels.add(currentLevel);
+      saveProgress();
+    }
     nextLevelButton.hidden = !won || currentLevel >= 5;
     nextLevelButton.textContent = `Continue to Level ${currentLevel + 1}`;
     restartButton.textContent = currentLevel === 1 ? "Play again" : `Retry Level ${currentLevel}`;
@@ -1266,6 +1343,9 @@
         : detected
           ? "A loud footstep or hazard gave you away. Walk quietly to stay undetected."
           : "The dark closes in. Maybe next time, keep moving.";
+    if (won && !progressStorageAvailable) {
+      resultMessage.textContent += " Progress could not be saved in this browser.";
+    }
     if (won) {
       playDoorSound();
       playTone(330, .45, .05);
@@ -1491,7 +1571,14 @@
     heldKeys.delete(key);
   });
   window.addEventListener("blur", () => heldKeys.clear());
-  startButton.addEventListener("click", () => startLevel(1));
+  startButton.addEventListener("click", () => {
+    const nextLevel = Array.from({ length: unlockedLevel }, (_, index) => index + 1)
+      .find((level) => !completedLevels.has(level)) || unlockedLevel;
+    startLevel(nextLevel);
+  });
+  levelButtons.forEach((button) => {
+    button.addEventListener("click", () => startLevel(Number(button.dataset.level)));
+  });
   instructionsButton.addEventListener("click", () => showMenuPanel("instructionsPanel"));
   settingsButton.addEventListener("click", () => showMenuPanel("settingsPanel"));
   exitButton.addEventListener("click", () => showMenuPanel("exitPanel"));
@@ -1514,6 +1601,7 @@
 
   player = { x: 2.5 * TILE, y: 13.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0 };
   ghost = { ...centerOf(patrolSpots[0]), radius: 12 };
+  updateProgressMenu();
   drawFloor();
   render(performance.now());
 })();

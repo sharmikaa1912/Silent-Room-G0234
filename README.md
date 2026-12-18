@@ -15,6 +15,13 @@ monster growls, noise warnings, and exit-door sounds.
 Animated shadows, drifting dust, and a flickering flashlight add to the horror
 atmosphere.
 
+## Level progression
+
+Complete a level to unlock the next one. The main menu shows completed,
+available, and locked levels; you can replay any level already unlocked.
+Completed levels are saved in this browser's local storage and remain available
+after a refresh.
+
 ## Level 2: Shifting Shadows
 
 Continue after Level 1 to enter a harder room. Walls and furniture shift every

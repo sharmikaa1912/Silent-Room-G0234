@@ -73,11 +73,22 @@
             <h1>Silent<br><span>Room</span></h1>
             <p class="intro">Something is listening.<br>Every sound brings it closer.</p>
             <div class="menu-actions">
-              <button class="primary-button" id="startButton" type="button">Play <span aria-hidden="true">→</span></button>
+              <button class="primary-button" id="startButton" type="button"><span id="playLevelLabel">Play Level 1</span><span aria-hidden="true">→</span></button>
               <button class="menu-button" id="instructionsButton" type="button">Instructions</button>
               <button class="menu-button" id="settingsButton" type="button">Settings</button>
               <button class="menu-button" id="exitButton" type="button">Exit</button>
             </div>
+            <section class="level-select" aria-label="Level progress">
+              <p class="level-progress" id="levelProgress">COMPLETED: 0 / 5</p>
+              <div class="level-buttons">
+                <button class="level-button" type="button" data-level="1">LEVEL 1</button>
+                <button class="level-button" type="button" data-level="2" disabled>LEVEL 2 · LOCKED</button>
+                <button class="level-button" type="button" data-level="3" disabled>LEVEL 3 · LOCKED</button>
+                <button class="level-button" type="button" data-level="4" disabled>LEVEL 4 · LOCKED</button>
+                <button class="level-button" type="button" data-level="5" disabled>LEVEL 5 · LOCKED</button>
+              </div>
+              <p class="progress-storage-notice" id="progressStorageNotice" role="status" hidden>Saved progress is unavailable in this browser.</p>
+            </section>
           </div>
 
           <div class="screen-content menu-panel" id="instructionsPanel" hidden>
