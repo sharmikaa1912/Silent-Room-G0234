@@ -393,6 +393,7 @@
       statusText.textContent = "COMPLETE THE PREVIOUS LEVEL TO UNLOCK THIS ROOM";
       return;
     }
+    heldKeys.clear();
     paused = false;
     pauseScreen.hidden = true;
     currentLevel = level;
@@ -527,6 +528,7 @@
     if (!running || ended) return;
     running = false;
     paused = true;
+    heldKeys.clear();
     loopGeneration++;
     pauseScreen.hidden = false;
     statusText.textContent = "GAME PAUSED";
@@ -592,7 +594,9 @@
 
     const nextIndex = (layoutIndex + 1) % preparedLevelTwoPatterns.length;
     const nextPattern = preparedLevelTwoPatterns[nextIndex];
-    if ([...nextPattern.wallTiles, ...nextPattern.furnitureTiles].some((tile) => tileTouchesEntity(player, tile))) return;
+    const nextObstacleTiles = [...nextPattern.wallTiles, ...nextPattern.furnitureTiles];
+    if ([player, ghost].some((entity) =>
+      nextObstacleTiles.some((tile) => tileTouchesEntity(entity, tile)))) return;
     layoutIndex = nextIndex;
     applyLevelTwoPattern(layoutIndex);
     shiftingTime = 0;
@@ -610,7 +614,8 @@
       ...nextPattern.furnitureTiles,
       ...nextPattern.hazardMap.keys()
     ];
-    if (nextObstacleTiles.some((tile) => tileTouchesEntity(player, tile))) return;
+    if ([player, ghost].some((entity) =>
+      nextObstacleTiles.some((tile) => tileTouchesEntity(entity, tile)))) return;
     layoutIndex = nextIndex;
     applyLevelFourPattern(layoutIndex);
     levelFourShiftingTime = 0;
@@ -1304,6 +1309,7 @@
     ended = true;
     running = false;
     paused = false;
+    heldKeys.clear();
     loopGeneration++;
     pauseScreen.hidden = true;
     hud.hidden = true;
