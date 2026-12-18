@@ -72,6 +72,20 @@ button { font: inherit; }
 .sound-button:hover { color: #eeeae2; }
 #flashlightButton[aria-pressed="true"] { color: #d3b88e; }
 
+.audio-controls, .volume-control {
+  display: flex;
+  align-items: center;
+}
+.audio-controls { gap: 8px; }
+.volume-control { gap: 5px; color: #85858a; font: 9px "DM Mono", monospace; letter-spacing: .12em; }
+.volume-control input {
+  width: 82px;
+  margin: 0;
+  accent-color: #a77c69;
+  cursor: pointer;
+}
+.volume-control input:focus-visible { outline: 2px solid #d5b19c; outline-offset: 3px; }
+
 .game-frame {
   position: relative;
   overflow: hidden;
@@ -222,7 +236,19 @@ kbd {
 
 @media (max-width: 600px) {
   .game-shell { width: calc(100vw - 24px); margin: 12px auto; }
-  .topbar { height: 44px; }
+  .topbar {
+    height: auto;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas: "brand status" "light audio";
+    gap: 4px 10px;
+    padding: 6px 0;
+  }
+  .wordmark { grid-area: brand; }
+  .status { grid-area: status; justify-self: end; }
+  #flashlightButton { grid-area: light; justify-self: start; }
+  .audio-controls { grid-area: audio; justify-self: end; }
+  .volume-control input { width: 68px; }
   .status { font-size: 8px; }
   .wordmark { font-size: 12px; }
   .game-frame { min-height: 0; aspect-ratio: 3 / 2; }

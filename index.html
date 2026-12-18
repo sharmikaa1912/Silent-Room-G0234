@@ -16,7 +16,13 @@
           <span id="statusText">THE ROOM IS LISTENING</span>
         </div>
         <button class="sound-button" id="flashlightButton" type="button" aria-label="Toggle flashlight" aria-pressed="true">LIGHT: ON</button>
-        <button class="sound-button" id="soundButton" type="button" aria-pressed="false">SOUND: OFF</button>
+        <div class="audio-controls">
+          <button class="sound-button" id="soundButton" type="button" aria-label="Toggle sound" aria-pressed="true">SOUND: ON</button>
+          <label class="volume-control" for="volumeSlider">
+            <span>VOL</span>
+            <input id="volumeSlider" type="range" min="0" max="100" value="50" aria-label="Sound volume">
+          </label>
+        </div>
       </header>
 
       <section class="game-frame" aria-label="Silent Room game">

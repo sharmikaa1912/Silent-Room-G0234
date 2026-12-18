@@ -10,6 +10,7 @@
   const restartButton = document.getElementById("restartButton");
   const flashlightButton = document.getElementById("flashlightButton");
   const soundButton = document.getElementById("soundButton");
+  const volumeSlider = document.getElementById("volumeSlider");
   const statusText = document.getElementById("statusText");
   const scoreValue = document.getElementById("scoreValue");
   const timerValue = document.getElementById("timerValue");
@@ -257,9 +258,14 @@
   let lastTime = 0;
   let pathTimer = 0;
   let audioContext = null;
+  let masterGain = null;
+  let ambientStarted = false;
+  let noiseBuffer = null;
   let flashlightOn = true;
-  let soundOn = false;
-  let lastScare = 0;
+  let soundOn = true;
+  let volumeLevel = .5;
+  let footstepTimer = 0;
+  let lastMonsterSound = 0;
   let score = 0;
   let elapsedTime = 0;
   let displayedSeconds = -1;
@@ -382,6 +388,9 @@
     ended = false;
     lastTime = performance.now();
     pathTimer = 0;
+    footstepTimer = 0;
+    lastMonsterSound = 0;
+    if (soundOn) ensureAudio();
     requestAnimationFrame(loop);
   }
 
@@ -657,7 +666,18 @@
     }
 
     const movementSpeed = dt > 0 ? Math.hypot(player.x - previousX, player.y - previousY) / dt : 0;
+    const wasLoud = player.noiseLevel >= LOUD_NOISE_THRESHOLD;
     player.noiseLevel = Math.max(Math.min(movementSpeed / RUN_SPEED, 1), player.noiseTimer > 0 ? 1 : 0);
+    if (movementSpeed > 12) {
+      footstepTimer -= dt;
+      if (footstepTimer <= 0) {
+        playFootstep(player.noiseLevel);
+        footstepTimer = heldKeys.has("Shift") ? .3 : .46;
+      }
+    } else {
+      footstepTimer = 0;
+    }
+    if (!wasLoud && player.noiseLevel >= LOUD_NOISE_THRESHOLD) playWarningSound();
     const enemies = [ghost, ...extraEnemies];
     const hearingDistance = QUIET_HEARING_DISTANCE
       + (LOUD_HEARING_DISTANCE - QUIET_HEARING_DISTANCE) * player.noiseLevel * player.noiseLevel;
@@ -748,9 +768,9 @@
       finish(true);
       return;
     }
-    if (soundOn && threatDistance < 220 && now - lastScare > 1800) {
-      playTone(75, .24, .035);
-      lastScare = now;
+    if (soundOn && threatDistance < 250 && now - lastMonsterSound > 4200) {
+      playMonsterSound();
+      lastMonsterSound = now;
     }
   }
 
@@ -1117,22 +1137,173 @@
         : detected
           ? "A loud footstep or hazard gave you away. Walk quietly to stay undetected."
           : "The dark closes in. Maybe next time, keep moving.";
-    playTone(won ? 330 : 62, won ? .45 : .8, .08);
+    if (won) {
+      playDoorSound();
+      playTone(330, .45, .05);
+    } else {
+      playTone(62, .8, .08);
+    }
   }
 
-  function playTone(frequency, duration, volume) {
+  function getNoiseBuffer() {
+    if (noiseBuffer) return noiseBuffer;
+    const length = audioContext.sampleRate * 2;
+    noiseBuffer = audioContext.createBuffer(1, length, audioContext.sampleRate);
+    const samples = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < length; i++) samples[i] = Math.random() * 2 - 1;
+    return noiseBuffer;
+  }
+
+  function startAmbient() {
+    if (ambientStarted) return;
+    ambientStarted = true;
+
+    const ambience = audioContext.createGain();
+    ambience.gain.value = .55;
+    ambience.connect(masterGain);
+
+    const droneGain = audioContext.createGain();
+    droneGain.gain.value = .16;
+    droneGain.connect(ambience);
+    const drone = audioContext.createOscillator();
+    drone.type = "sine";
+    drone.frequency.value = 46.25;
+    drone.connect(droneGain);
+    drone.start();
+
+    const overtoneGain = audioContext.createGain();
+    overtoneGain.gain.value = .055;
+    overtoneGain.connect(ambience);
+    const overtone = audioContext.createOscillator();
+    overtone.type = "triangle";
+    overtone.frequency.value = 82.4;
+    overtone.connect(overtoneGain);
+    overtone.start();
+
+    const modulation = audioContext.createOscillator();
+    const modulationDepth = audioContext.createGain();
+    modulation.frequency.value = .08;
+    modulationDepth.gain.value = .055;
+    modulation.connect(modulationDepth);
+    modulationDepth.connect(droneGain.gain);
+    modulation.start();
+
+    const wind = audioContext.createBufferSource();
+    const windFilter = audioContext.createBiquadFilter();
+    const windGain = audioContext.createGain();
+    wind.buffer = getNoiseBuffer();
+    wind.loop = true;
+    windFilter.type = "lowpass";
+    windFilter.frequency.value = 280;
+    windGain.gain.value = .045;
+    wind.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(ambience);
+    wind.start();
+  }
+
+  function applyMasterVolume() {
+    if (!audioContext || !masterGain) return;
+    masterGain.gain.setTargetAtTime(
+      soundOn ? volumeLevel : 0,
+      audioContext.currentTime,
+      .04
+    );
+  }
+
+  function ensureAudio() {
+    if (!audioContext) {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      audioContext = new AudioContextConstructor();
+      masterGain = audioContext.createGain();
+      masterGain.gain.value = 0;
+      masterGain.connect(audioContext.destination);
+    }
+    if (audioContext.state === "suspended") audioContext.resume();
+    startAmbient();
+    applyMasterVolume();
+  }
+
+  function playTone(frequency, duration, volume, type = "sine", delay = 0, endFrequency = null) {
     if (!soundOn) return;
-    if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    ensureAudio();
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(volume, audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + duration);
+    const startTime = audioContext.currentTime + delay;
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, startTime);
+    if (endFrequency) oscillator.frequency.exponentialRampToValueAtTime(endFrequency, startTime + duration);
+    gain.gain.setValueAtTime(volume, startTime);
+    gain.gain.exponentialRampToValueAtTime(.001, startTime + duration);
     oscillator.connect(gain);
-    gain.connect(audioContext.destination);
-    oscillator.start();
-    oscillator.stop(audioContext.currentTime + duration);
+    gain.connect(masterGain);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration);
+  }
+
+  function playFootstep(noiseLevel) {
+    if (!soundOn || !audioContext) return;
+    const now = audioContext.currentTime;
+    const source = audioContext.createBufferSource();
+    const filter = audioContext.createBiquadFilter();
+    const gain = audioContext.createGain();
+    source.buffer = getNoiseBuffer();
+    filter.type = "lowpass";
+    filter.frequency.value = 360 + noiseLevel * 520;
+    gain.gain.setValueAtTime(.045 + noiseLevel * .07, now);
+    gain.gain.exponentialRampToValueAtTime(.001, now + .11);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    source.start(now, Math.random() * 1.85, .11);
+
+    playTone(72, .08, .045 + noiseLevel * .035);
+  }
+
+  function playWarningSound() {
+    playTone(680, .11, .08, "triangle");
+    playTone(470, .15, .075, "triangle", .16);
+  }
+
+  function playMonsterSound() {
+    if (!soundOn || !audioContext) return;
+    const now = audioContext.currentTime;
+    const growl = audioContext.createOscillator();
+    const filter = audioContext.createBiquadFilter();
+    const gain = audioContext.createGain();
+    growl.type = "sawtooth";
+    growl.frequency.setValueAtTime(74, now);
+    growl.frequency.exponentialRampToValueAtTime(38, now + 1.15);
+    filter.type = "lowpass";
+    filter.frequency.value = 210;
+    gain.gain.setValueAtTime(.12, now);
+    gain.gain.exponentialRampToValueAtTime(.001, now + 1.2);
+    growl.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    growl.start(now);
+    growl.stop(now + 1.2);
+  }
+
+  function playDoorSound() {
+    if (!soundOn || !audioContext) return;
+    const now = audioContext.currentTime;
+    const creak = audioContext.createOscillator();
+    const filter = audioContext.createBiquadFilter();
+    const gain = audioContext.createGain();
+    creak.type = "sawtooth";
+    creak.frequency.setValueAtTime(95, now);
+    creak.frequency.exponentialRampToValueAtTime(210, now + .65);
+    filter.type = "lowpass";
+    filter.frequency.value = 620;
+    gain.gain.setValueAtTime(.11, now);
+    gain.gain.exponentialRampToValueAtTime(.001, now + .7);
+    creak.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    creak.start(now);
+    creak.stop(now + .7);
+    playTone(68, .28, .12, "sine", .48);
   }
 
   function startAudio() {
@@ -1140,10 +1311,16 @@
     soundButton.textContent = `SOUND: ${soundOn ? "ON" : "OFF"}`;
     soundButton.setAttribute("aria-pressed", String(soundOn));
     if (soundOn) {
-      if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioContext.state === "suspended") audioContext.resume();
+      ensureAudio();
       playTone(220, .12, .04);
+    } else {
+      applyMasterVolume();
     }
+  }
+
+  function changeVolume() {
+    volumeLevel = Number(volumeSlider.value) / 100;
+    applyMasterVolume();
   }
 
   function toggleFlashlight() {
@@ -1172,6 +1349,7 @@
   nextLevelButton.addEventListener("click", () => startLevel(currentLevel + 1, true));
   flashlightButton.addEventListener("click", toggleFlashlight);
   soundButton.addEventListener("click", startAudio);
+  volumeSlider.addEventListener("input", changeVolume);
 
   player = { x: 2.5 * TILE, y: 13.5 * TILE, radius: 10, facing: { x: 1, y: 0 }, speed: WALK_SPEED, noiseLevel: 0 };
   ghost = { ...centerOf(patrolSpots[0]), radius: 12 };
