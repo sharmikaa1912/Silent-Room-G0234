@@ -24,3 +24,10 @@ reach the far door.
 Cross shifting wooden floors cluttered with broken glass, creaking boards, loose
 cans, and damaging traps. The layout changes every ten seconds. Touching a
 hazard makes noise and draws the monster; traps also damage health.
+
+## Level 5: The Final Silence
+
+The final escape requires everything learned so far: avoid three moving patrols,
+keep quiet around broken glass, cans, creaking boards, and traps, and find the
+last door before the 65-second countdown expires. Moving walls rearrange every
+seven seconds.

@@ -39,7 +39,9 @@
   const HEALTH_DRAIN_RATE = 18;
   const HEALTH_RECOVERY_RATE = 8;
   const LEVEL_TWO_TIME_LIMIT = 60;
+  const LEVEL_FIVE_TIME_LIMIT = 65;
   const LEVEL_TWO_SHIFT_INTERVAL = 8;
+  const LEVEL_FIVE_SHIFT_INTERVAL = 7;
   const LEVEL_FOUR_SHIFT_INTERVAL = 10;
   const COLS = 24;
   const ROWS = 16;
@@ -144,6 +146,45 @@
       ]
     }
   ];
+  const levelFivePatterns = [
+    {
+      walls: [
+        { axis: "vertical", line: 7, from: 1, to: 14, openings: [5, 11] },
+        { axis: "vertical", line: 15, from: 1, to: 14, openings: [7, 10] },
+        { axis: "horizontal", line: 9, from: 1, to: 22, openings: [12, 18] }
+      ],
+      furniture: [],
+      hazards: [
+        { type: "glass", x: 4, y: 12 }, { type: "wood", x: 9, y: 8 },
+        { type: "cans", x: 19, y: 5 }, { type: "trap", x: 12, y: 12 }
+      ]
+    },
+    {
+      walls: [
+        { axis: "vertical", line: 10, from: 1, to: 14, openings: [4, 8, 12] },
+        { axis: "horizontal", line: 5, from: 1, to: 22, openings: [6, 15] },
+        { axis: "horizontal", line: 11, from: 1, to: 22, openings: [8, 17] }
+      ],
+      furniture: [],
+      hazards: [
+        { type: "glass", x: 5, y: 8 }, { type: "trap", x: 18, y: 9 },
+        { type: "cans", x: 11, y: 3 }, { type: "wood", x: 19, y: 12 }
+      ]
+    },
+    {
+      walls: [
+        { axis: "vertical", line: 7, from: 1, to: 14, openings: [10] },
+        { axis: "vertical", line: 14, from: 1, to: 14, openings: [5, 9, 11] },
+        { axis: "horizontal", line: 5, from: 1, to: 13, openings: [8] },
+        { axis: "horizontal", line: 10, from: 1, to: 22, openings: [7, 15] }
+      ],
+      furniture: [],
+      hazards: [
+        { type: "cans", x: 4, y: 9 }, { type: "glass", x: 12, y: 12 },
+        { type: "trap", x: 20, y: 4 }, { type: "wood", x: 8, y: 6 }
+      ]
+    }
+  ];
 
   function makeFurnitureTiles(items) {
     const tiles = new Set();
@@ -184,11 +225,19 @@
     hazards: pattern.hazards,
     hazardMap: makeHazardMap(pattern.hazards)
   }));
+  const preparedLevelFivePatterns = levelFivePatterns.map((pattern) => ({
+    wallTiles: makeWallTiles(pattern.walls),
+    furniture: pattern.furniture,
+    furnitureTiles: makeFurnitureTiles(pattern.furniture),
+    hazards: pattern.hazards,
+    hazardMap: makeHazardMap(pattern.hazards)
+  }));
   const LEVEL_NAMES = {
     1: "The First Silence",
     2: "Shifting Shadows",
     3: "Haunted Corridor",
-    4: "The Sound Trap"
+    4: "The Sound Trap",
+    5: "The Final Silence"
   };
   let furniture = levelOneFurniture;
   let furnitureTiles = makeFurnitureTiles(furniture);
@@ -216,6 +265,7 @@
   let remainingTime = LEVEL_TWO_TIME_LIMIT;
   let shiftingTime = 0;
   let levelFourShiftingTime = 0;
+  let levelFiveShiftingTime = 0;
   let layoutIndex = 0;
 
   function centerOf(tile) {
@@ -261,10 +311,11 @@
     };
     extraEnemies = [];
     elapsedTime = 0;
-    remainingTime = LEVEL_TWO_TIME_LIMIT;
+    remainingTime = currentLevel === 5 ? LEVEL_FIVE_TIME_LIMIT : LEVEL_TWO_TIME_LIMIT;
     displayedSeconds = -1;
     shiftingTime = 0;
     levelFourShiftingTime = 0;
+    levelFiveShiftingTime = 0;
     layoutIndex = 0;
     exitSpot = currentLevel === 3 ? { x: 21, y: 8 } : { x: 21, y: 2 };
     staticWallTiles = new Set();
@@ -284,13 +335,20 @@
       ];
     } else if (currentLevel === 4) {
       applyLevelFourPattern(0);
+    } else if (currentLevel === 5) {
+      applyLevelFivePattern(0);
+      ghost = makePatrolEnemy({ x: 18, y: 3 }, 84, -1);
+      extraEnemies = [
+        makePatrolEnemy({ x: 4, y: 8 }, 76, 1),
+        makePatrolEnemy({ x: 19, y: 12 }, 96, -1)
+      ];
     } else {
       furniture = levelOneFurniture;
       furnitureTiles = makeFurnitureTiles(furniture);
       dynamicWallTiles = new Set();
     }
     scoreValue.textContent = String(score).padStart(4, "0");
-    timerLabel.textContent = currentLevel === 2 ? "TIME LEFT" : "TIME";
+    timerLabel.textContent = currentLevel === 2 || currentLevel === 5 ? "TIME LEFT" : "TIME";
     levelLabel.textContent = `LEVEL ${currentLevel} · ${LEVEL_NAMES[currentLevel].toUpperCase()}`;
     footerLevel.textContent = String(currentLevel).padStart(2, "0");
     updateTimer();
@@ -303,7 +361,8 @@
       1: "Reach the exit without being heard",
       2: "Avoid noise and reach the exit before time runs out",
       3: "Watch the patrols and reach the far door quietly",
-      4: "Cross the shifting floor. Glass, cans, and traps will give you away."
+      4: "Cross the shifting floor. Glass, cans, and traps will give you away.",
+      5: "Reach the final escape door before time runs out. Stay quiet and evade the patrols."
     })[currentLevel];
     canvas.setAttribute("aria-label", `Level ${currentLevel}, ${LEVEL_NAMES[currentLevel]}. Use W, A, S, D or arrow keys to move.`);
     stealthStatus.textContent = "UNDETECTED";
@@ -311,7 +370,9 @@
       ? "THE WALLS ARE SHIFTING"
       : currentLevel === 4
         ? "THE FLOOR IS SHIFTING"
-        : "THE ROOM IS LISTENING";
+        : currentLevel === 5
+          ? "THE FINAL ROOM IS LISTENING"
+          : "THE ROOM IS LISTENING";
     resultScreen.hidden = true;
     startScreen.hidden = true;
     hud.hidden = false;
@@ -323,12 +384,13 @@
   }
 
   function updateTimer() {
-    const seconds = currentLevel === 2 ? Math.ceil(remainingTime) : Math.floor(elapsedTime);
+    const timedLevel = currentLevel === 2 || currentLevel === 5;
+    const seconds = timedLevel ? Math.ceil(remainingTime) : Math.floor(elapsedTime);
     if (seconds === displayedSeconds) return;
     displayedSeconds = seconds;
     const minutes = Math.floor(seconds / 60);
     timerValue.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-    timerValue.dataset.urgent = String(currentLevel === 2 && remainingTime <= 15);
+    timerValue.dataset.urgent = String(timedLevel && remainingTime <= 15);
   }
 
   function applyLevelTwoPattern(index) {
@@ -340,6 +402,15 @@
 
   function applyLevelFourPattern(index) {
     const pattern = preparedLevelFourPatterns[index];
+    dynamicWallTiles = pattern.wallTiles;
+    furniture = pattern.furniture;
+    furnitureTiles = pattern.furnitureTiles;
+    activeHazards = pattern.hazards;
+    activeHazardMap = pattern.hazardMap;
+  }
+
+  function applyLevelFivePattern(index) {
+    const pattern = preparedLevelFivePatterns[index];
     dynamicWallTiles = pattern.wallTiles;
     furniture = pattern.furniture;
     furnitureTiles = pattern.furnitureTiles;
@@ -387,9 +458,29 @@
     levelFourShiftingTime = 0;
   }
 
+  function updateLevelFiveLayout(dt) {
+    if (currentLevel !== 5) return;
+    levelFiveShiftingTime += dt;
+    if (levelFiveShiftingTime < LEVEL_FIVE_SHIFT_INTERVAL) return;
+
+    const nextIndex = (layoutIndex + 1) % preparedLevelFivePatterns.length;
+    const nextPattern = preparedLevelFivePatterns[nextIndex];
+    const nextObstacleTiles = [
+      ...nextPattern.wallTiles,
+      ...nextPattern.furnitureTiles,
+      ...nextPattern.hazardMap.keys()
+    ];
+    const patrols = [ghost, ...extraEnemies];
+    if ([player, ...patrols].some((entity) =>
+      nextObstacleTiles.some((tile) => tileTouchesEntity(entity, tile)))) return;
+    layoutIndex = nextIndex;
+    applyLevelFivePattern(layoutIndex);
+    levelFiveShiftingTime = 0;
+  }
+
   function updateLevelFourHazards(dt) {
     player.noiseTimer = Math.max(0, player.noiseTimer - dt);
-    if (currentLevel !== 4) {
+    if (currentLevel !== 4 && currentLevel !== 5) {
       player.lastHazardTile = null;
       return;
     }
@@ -404,8 +495,10 @@
 
     player.lastHazardTile = key;
     player.noiseTimer = 2.2;
-    ghost.mode = "chase";
-    ghost.heardPosition = { x: player.x, y: player.y };
+    if (currentLevel === 4) {
+      ghost.mode = "chase";
+      ghost.heardPosition = { x: player.x, y: player.y };
+    }
     statusText.textContent = hazard.type === "trap" ? "THE TRAP SNAPS LOUD" : "SOMETHING RATTLES";
     if (hazard.type === "trap") {
       player.health = Math.max(0, player.health - 35);
@@ -414,9 +507,14 @@
     playTone(hazard.type === "glass" ? 880 : 180, .2, .12);
   }
 
-  function updatePatrolEnemies(dt) {
+  function updatePatrolEnemies(dt, avoidWalls = false) {
     [ghost, ...extraEnemies].forEach((enemy) => {
-      enemy.x += enemy.speed * enemy.direction * dt;
+      const nextX = enemy.x + enemy.speed * enemy.direction * dt;
+      if (avoidWalls && collidesCircle(nextX, enemy.y, enemy.radius)) {
+        enemy.direction *= -1;
+      } else {
+        enemy.x = nextX;
+      }
       if (enemy.x <= enemy.minX || enemy.x >= enemy.maxX) {
         enemy.x = Math.max(enemy.minX, Math.min(enemy.x, enemy.maxX));
         enemy.direction *= -1;
@@ -517,7 +615,7 @@
   }
 
   function update(dt, now) {
-    if (currentLevel === 2) {
+    if (currentLevel === 2 || currentLevel === 5) {
       remainingTime = Math.max(0, remainingTime - dt);
       if (remainingTime === 0) {
         updateTimer();
@@ -530,7 +628,8 @@
     updateTimer();
     updateLevelTwoLayout(dt);
     updateLevelFourLayout(dt);
-    if (currentLevel === 3) updatePatrolEnemies(dt);
+    updateLevelFiveLayout(dt);
+    if (currentLevel === 3 || currentLevel === 5) updatePatrolEnemies(dt, currentLevel === 5);
 
     const previousX = player.x;
     const previousY = player.y;
@@ -584,7 +683,7 @@
       return;
     }
 
-    if (currentLevel !== 3) {
+    if (currentLevel !== 3 && currentLevel !== 5) {
       if (ghost.mode === "chase" && !playerHeard && ghost.heardPosition
         && Math.hypot(ghost.x - ghost.heardPosition.x, ghost.y - ghost.heardPosition.y) < 16) {
         ghost.mode = "patrol";
@@ -639,7 +738,7 @@
     } else if (threatDistance < 150) statusText.textContent = "IT IS NEAR";
     else if (player.noiseLevel >= LOUD_NOISE_THRESHOLD) statusText.textContent = "YOUR FOOTSTEPS CARRY";
     else if (player.noiseLevel > 0) statusText.textContent = "MOVING QUIETLY";
-    else statusText.textContent = "THE ROOM IS LISTENING";
+    else statusText.textContent = currentLevel === 5 ? "THE PATROLS ARE LISTENING" : "THE ROOM IS LISTENING";
     const exit = centerOf(exitSpot);
     if (Math.hypot(player.x - exit.x, player.y - exit.y) < 26) {
       score += 1000;
@@ -712,18 +811,23 @@
     activeHazards.forEach(drawHazard);
 
     const exit = centerOf(exitSpot);
+    const finalExit = currentLevel === 5;
+    if (finalExit) {
+      ctx.fillStyle = "rgba(224,190,115,.16)";
+      ctx.fillRect(exit.x - 19, exit.y - 24, 38, 48);
+    }
     ctx.fillStyle = "#171817";
     ctx.fillRect(exit.x - 13, exit.y - 18, 26, 36);
-    ctx.fillStyle = "#565047";
+    ctx.fillStyle = finalExit ? "#c4a365" : "#565047";
     ctx.fillRect(exit.x - 11, exit.y - 17, 22, 3);
     ctx.fillRect(exit.x - 11, exit.y + 14, 22, 3);
     ctx.fillRect(exit.x - 11, exit.y - 14, 3, 28);
     ctx.fillRect(exit.x + 8, exit.y - 14, 3, 28);
-    ctx.fillStyle = "#74463c";
+    ctx.fillStyle = finalExit ? "#6e6441" : "#74463c";
     ctx.fillRect(exit.x - 7, exit.y - 12, 15, 25);
-    ctx.fillStyle = "#d19b63";
+    ctx.fillStyle = finalExit ? "#f0d48a" : "#d19b63";
     ctx.fillRect(exit.x + 3, exit.y, 2, 3);
-    ctx.fillStyle = "rgba(164,76,51,.18)";
+    ctx.fillStyle = finalExit ? "rgba(241,207,126,.25)" : "rgba(164,76,51,.18)";
     ctx.fillRect(exit.x - 5, exit.y - 9, 11, 18);
   }
 
@@ -965,11 +1069,11 @@
     running = false;
     hud.hidden = true;
     resultScreen.hidden = false;
-    nextLevelButton.hidden = !won || currentLevel >= 4;
+    nextLevelButton.hidden = !won || currentLevel >= 5;
     nextLevelButton.textContent = `Continue to Level ${currentLevel + 1}`;
     restartButton.textContent = currentLevel === 1 ? "Play again" : `Retry Level ${currentLevel}`;
     statusText.textContent = won
-      ? "SOMEWHERE, A DOOR CLOSES"
+      ? currentLevel === 5 ? "THE FINAL DOOR OPENS" : "SOMEWHERE, A DOOR CLOSES"
       : timedOut
         ? "TIME RAN OUT"
         : detected
@@ -985,16 +1089,16 @@
     resultTitle.textContent = won
       ? `${LEVEL_NAMES[currentLevel]}.`
       : timedOut
-        ? "The room keeps shifting."
+        ? currentLevel === 5 ? "The last door is still out of reach." : "The room keeps shifting."
         : detected
           ? "The silence is broken."
           : "You were not alone.";
     resultMessage.textContent = won
-      ? `${currentLevel === 3 ? "You crossed the corridor without alerting the patrols." : currentLevel === 4 ? "You escaped the sound trap without being caught." : "You reached the exit without waking what waits."} Final score: ${score}.`
+      ? `${currentLevel === 3 ? "You crossed the corridor without alerting the patrols." : currentLevel === 4 ? "You escaped the sound trap without being caught." : currentLevel === 5 ? "You survived the final room and escaped through the last door." : "You reached the exit without waking what waits."} Final score: ${score}.`
       : timedOut
         ? "The countdown ended before you could reach the exit."
         : detected
-          ? "A loud footstep gave you away. Walk quietly to stay undetected."
+          ? "A loud footstep or hazard gave you away. Walk quietly to stay undetected."
           : "The dark closes in. Maybe next time, keep moving.";
     playTone(won ? 330 : 62, won ? .45 : .8, .08);
   }
